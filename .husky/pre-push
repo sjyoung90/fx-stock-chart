@@ -1,0 +1,17 @@
+# 보호 브랜치(main, dev)에 직접 push하는 것을 막는다 (ADR-0003).
+# 공개 레포라 GitHub 브랜치 보호도 켜 두지만, push 전에 로컬에서 먼저 알려 준다.
+# 브랜치를 처음 만들 때처럼 꼭 필요하면: ALLOW_PROTECTED_PUSH=1 git push ...
+if [ "$ALLOW_PROTECTED_PUSH" = "1" ]; then
+  exit 0
+fi
+
+while read -r local_ref local_sha remote_ref remote_sha; do
+  case "$remote_ref" in
+    refs/heads/main | refs/heads/dev)
+      echo "✖ ${remote_ref#refs/heads/} 브랜치에는 직접 push할 수 없습니다. 작업 브랜치에서 PR을 올려 주세요 (docs/process.md)."
+      exit 1
+      ;;
+  esac
+done
+
+exit 0

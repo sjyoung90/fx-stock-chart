@@ -1,0 +1,33 @@
+name: 기능
+description: PRD에서 확정된 기능을 개발 단위로 나눈다.
+labels: ["feature"]
+body:
+  - type: input
+    id: prd
+    attributes:
+      label: PRD 기능 ID
+      description: docs/prd.md의 기능 ID (예. F1)
+      placeholder: F1
+    validations:
+      required: true
+  - type: textarea
+    id: goal
+    attributes:
+      label: 목표
+      description: 이 이슈가 끝나면 사용자가 무엇을 할 수 있게 되는지 적는다.
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: 완료 조건
+      description: 체크리스트로 적는다.
+      value: |
+        - [ ]
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: 참고 사항
+      description: 기술 메모, 관련 ADR, 디자인 링크 등

@@ -1,0 +1,56 @@
+@import "tailwindcss";
+
+/*
+ * 색은 여기서만 정의한다 (UI-2). 컴포넌트는 토큰 클래스(text-muted, border-line 등)만 쓰고
+ * dark: 변형이나 팔레트 색(zinc-*)을 직접 쓰지 않는다.
+ * 기능별 색(주가·환율·원화 선, 상승·하락)은 첫 기능의 시안에서 정하고 여기에 더한다.
+ */
+:root {
+  /* 스크롤바·기본 폼 UI도 OS 모드를 따른다 */
+  color-scheme: light dark;
+
+  --background: #ffffff;
+  --foreground: #171717;
+  --muted: #52525b;
+  --line: #d4d4d8;
+  --skeleton: #f4f4f5;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-skeleton: var(--skeleton);
+  /*
+   * 웹 글꼴을 받지 않고 시스템 한글 글꼴을 쓴다. fx-dashboard에서 Pretendard 웹 글꼴(한글 서브셋 232KB)이
+   * 모바일 LCP를 2.5s 넘게 늘렸다. 기기에 설치돼 있으면 Pretendard를 쓴다.
+   */
+  --font-sans:
+    "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, system-ui,
+    "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #0a0a0a;
+    --foreground: #ededed;
+    --muted: #a1a1aa;
+    --line: #3f3f46;
+    --skeleton: #27272a;
+  }
+}
+
+/* 글꼴은 preflight가 html에 --font-sans를 적용한다. body에서 다시 지정하지 않는다. */
+body {
+  background: var(--background);
+  color: var(--foreground);
+}
+
+/* Tailwind v4 preflight는 버튼 커서가 default다. 눌리는 요소임을 마우스 사용자에게 알린다. */
+@layer base {
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+}
