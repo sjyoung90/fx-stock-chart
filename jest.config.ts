@@ -1,8 +1,32 @@
+import { existsSync, readdirSync } from "node:fs";
+import path from "node:path";
+
 import type { Config } from "jest";
 import nextJest from "next/jest.js";
 
 // next/jest: SWC 변환, CSS·이미지·next/font 모킹, .env 로딩을 자동으로 설정한다.
 const createJestConfig = nextJest({ dir: "./" });
+
+const COVERAGE_RULE = { lines: 90, branches: 90, functions: 90, statements: 90 };
+const COVERED_LAYERS = ["lib", "api"];
+
+// PRD 8장: lib/·api/ 커버리지 90% 이상. 파일이 하나도 없는 glob 키에 기준을 걸면 Jest가
+// "Coverage data ... was not found"로 실패하므로, 실제로 있는 기능 폴더에만 기준을 건다.
+function buildLayerThresholds(): Record<string, typeof COVERAGE_RULE> {
+  // jest는 레포 루트(package.json 위치)에서 실행된다. ESM 설정 파일이라 __dirname이 없다.
+  const featuresDir = path.join(process.cwd(), "src/features");
+  if (!existsSync(featuresDir)) return {};
+
+  const thresholds: Record<string, typeof COVERAGE_RULE> = {};
+  for (const feature of readdirSync(featuresDir)) {
+    for (const layer of COVERED_LAYERS) {
+      if (existsSync(path.join(featuresDir, feature, layer))) {
+        thresholds[`./src/features/${feature}/${layer}/**`] = COVERAGE_RULE;
+      }
+    }
+  }
+  return thresholds;
+}
 
 const config: Config = {
   testEnvironment: "jsdom",
@@ -21,12 +45,11 @@ const config: Config = {
     "!src/**/types.ts",
     "!src/app/**/layout.tsx",
   ],
-  // PRD 8장: lib/·api/ 커버리지 90% 이상. glob 키라 파일마다 따로 검사한다.
+  // glob 키라 파일마다 따로 검사한다 (buildLayerThresholds).
   coverageThreshold: {
     // 전체 합계에는 기준을 두지 않는다. Jest 타입이 global 키를 요구해 빈 값으로 둔다.
     global: {},
-    "./src/features/*/lib/**": { lines: 90, branches: 90, functions: 90, statements: 90 },
-    "./src/features/*/api/**": { lines: 90, branches: 90, functions: 90, statements: 90 },
+    ...buildLayerThresholds(),
   },
 };
 
