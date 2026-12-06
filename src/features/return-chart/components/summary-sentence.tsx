@@ -52,7 +52,11 @@ export function SummarySentence({
             <b className="font-bold tracking-[-0.01em] tabular-nums">
               <RatesSlot
                 ratesPromise={ratesPromise}
-                fallback={<LoadingValue barClassNames={["h-[0.6em] w-[3.4em] align-[0.05em]"]} />}
+                fallback={
+                  <LoadingValue
+                    bars={[{ id: "change", className: "h-[0.6em] w-[3.4em] align-[0.05em]" }]}
+                  />
+                }
               >
                 {(result) => {
                   const item = buildSummaryItems(getChanges(result)).find((it) => it.key === key);

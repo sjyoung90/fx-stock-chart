@@ -92,7 +92,11 @@ export function SymbolCards({
               <RatesSlot
                 ratesPromise={ratesPromise}
                 fallback={
-                  <LoadingValue barClassNames={["h-3 w-16 align-[-1px] lg:h-3.5 lg:w-[84px]"]} />
+                  <LoadingValue
+                    bars={[
+                      { id: "krw-return", className: "h-3 w-16 align-[-1px] lg:h-3.5 lg:w-[84px]" },
+                    ]}
+                  />
                 }
               >
                 {(result) => {

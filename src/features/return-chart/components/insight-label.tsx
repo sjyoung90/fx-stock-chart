@@ -65,7 +65,10 @@ export function InsightLabel({ id, ratesPromise, getChanges }: InsightLabelProps
         ratesPromise={ratesPromise}
         fallback={
           <LoadingValue
-            barClassNames={["h-3 w-[150px] lg:w-[132px]", "h-3 w-[260px] lg:w-[240px]"]}
+            bars={[
+              { id: "label", className: "h-3 w-[150px] lg:w-[132px]" },
+              { id: "reason", className: "h-3 w-[260px] lg:w-[240px]" },
+            ]}
           />
         }
       >
