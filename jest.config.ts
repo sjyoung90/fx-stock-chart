@@ -34,7 +34,14 @@ const config: Config = {
   moduleNameMapper: {
     "^@/(.*)$": "<rootDir>/src/$1",
   },
-  testPathIgnorePatterns: ["<rootDir>/node_modules/", "<rootDir>/.next/", "<rootDir>/e2e/"],
+  // __tests__/fixtures/는 테스트가 import하는 고정 데이터다. 기본 testMatch가 __tests__ 아래 파일을
+  // 모두 테스트로 보므로 뺀다.
+  testPathIgnorePatterns: [
+    "<rootDir>/node_modules/",
+    "<rootDir>/.next/",
+    "<rootDir>/e2e/",
+    "/__tests__/fixtures/",
+  ],
   // 테스트마다 jest.spyOn으로 바꾼 구현을 자동으로 되돌린다. 기대가 실패해도 다음 테스트에 새지 않는다.
   restoreMocks: true,
   coverageProvider: "v8",
@@ -43,6 +50,7 @@ const config: Config = {
     "src/**/*.{ts,tsx}",
     "!src/**/*.d.ts",
     "!src/**/types.ts",
+    "!src/**/__tests__/**",
     "!src/app/**/layout.tsx",
   ],
   // glob 키라 파일마다 따로 검사한다 (buildLayerThresholds).
