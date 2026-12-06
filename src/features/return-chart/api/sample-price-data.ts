@@ -28,7 +28,9 @@ export const SAMPLE_SERIES_SPEC: Record<
       { date: "2026-07-28", price: 183 },
     ],
     volatility: 0.008,
-    seed: 11,
+    // 1년 경로가 시작가·고점 대비 4% 넘게 내려가지 않는 시드 (PR 1 리뷰 ❓2, 첫 화면이 "꾸준한 상승").
+    // 시작가 아래로 내려가지 않고, 고점 대비 최대 낙폭 −3.40%. 앵커가 그대로라 design 9-4 결과는 같다.
+    seed: 1677,
   },
   // 1Y 5a 손실 일부 방어
   BRMF: {

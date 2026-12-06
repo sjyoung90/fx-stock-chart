@@ -69,6 +69,25 @@ describe("getSymbolPrices", () => {
     }
   });
 
+  // PR 1 리뷰 ❓2 (개발자 결정 2026-12-06): 기본 종목·기본 기간 첫 화면이 "꾸준한 상승"으로 보이게 한다.
+  it("HLVR 1년 경로는 시작가 대비로도, 고점 대비로도 4% 넘게 내려가지 않는다", async () => {
+    const prices = await getSymbolPrices(DATA_RANGE);
+    const hlvr = prices.find((item) => item.symbol.code === "HLVR")?.points ?? [];
+
+    const startPrice = hlvr[0].price;
+    let peak = startPrice;
+    let worstFromStart = 0;
+    let worstFromPeak = 0;
+    for (const { price } of hlvr) {
+      peak = Math.max(peak, price);
+      worstFromStart = Math.min(worstFromStart, price / startPrice - 1);
+      worstFromPeak = Math.min(worstFromPeak, price / peak - 1);
+    }
+
+    expect(worstFromStart).toBeGreaterThan(-0.04);
+    expect(worstFromPeak).toBeGreaterThan(-0.04);
+  });
+
   it("범위 일부를 요청하면 그 범위와 겹치는 날짜만 돌려준다", async () => {
     const prices = await getSymbolPrices({ start: "2026-07-01", end: "2026-07-10" });
 
