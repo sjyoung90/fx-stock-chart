@@ -117,11 +117,32 @@ describe("ReturnComparison", () => {
       const user = userEvent.setup();
       await renderComparison(PENDING());
 
-      await user.click(screen.getByRole("radio", { name: /CRVN/ }));
+      await act(async () => user.click(screen.getByRole("radio", { name: /CRVN/ })));
 
       expect(
         screen.getByRole("radio", { name: "Corvane Logistics CRVN 불러오는 중" }),
       ).toBeChecked();
+    });
+
+    it("로딩 중에 고른 종목은 환율이 온 뒤에도 선택·포커스가 남고 그 종목 값으로 그린다 (M5)", async () => {
+      const user = userEvent.setup();
+      let resolveRates: (result: RateHistoryResult) => void = () => {};
+      await renderComparison(new Promise((resolve) => (resolveRates = resolve)));
+      // 로딩 중 클릭도 값 자리 Suspense를 다시 그리므로 act 안에서 기다린다.
+      await act(async () => user.click(screen.getByRole("radio", { name: /CRVN/ })));
+
+      await act(async () => resolveRates(SUCCESS));
+
+      const crvn = screen.getByRole("radio", { name: "Corvane Logistics CRVN +6.18%" });
+      expect(crvn).toBeChecked();
+      expect(crvn).toHaveFocus();
+      expect(
+        screen.getByRole("radio", { name: "Halvorsen Robotics HLVR +28.52%" }),
+      ).not.toBeChecked();
+      expect(getSummary()).toBe(
+        "1년간 (2025-07-28 ~ 2026-07-28) 달러 주가는 +0.80%, 환율은 +5.34%, 원화 환산 주가는 +6.18% 움직였습니다.",
+      );
+      expect(getInsight()).toMatch(/^그래프 해석: 원화 수익 대부분이 환율에서\./);
     });
 
     it("접근성 위반이 없다", async () => {
