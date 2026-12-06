@@ -49,3 +49,6 @@ export type ComparisonState =
   | { status: "success"; view: ComparisonView }
   | { status: "empty" } // 200 [] 또는 창 첫 거래일에 맞출 환율 없음 (E5)
   | { status: "error" };
+
+export type Direction = "up" | "down" | "flat";
+export type ChangeDisplay = { text: string; direction: Direction; isMissing: boolean }; // RC-8
