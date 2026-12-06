@@ -1,0 +1,3001 @@
+<!doctype html>
+<!--
+  기능: F1 주가·환율·원화 환산 비교 차트 (이슈 #2)
+  근거: docs/features/f1-return-chart/plan.md (D1~D14), docs/features/f1-return-chart/analysis.md (E1~E5, E2가 D1을 대체)
+  작성일: 2026-12-05 (같은 날 방향 B 확정으로 다시 씀: B1·B2 결정 반영, 방향 A는 "검토한 대안"으로 남김.
+          같은 날 D11~D14 반영: 가상 회사명·티커, 종목 라디오 카드, 차트 판 머리줄 기간 칩, 그래프 해석 라벨.
+          상단 영역 비교 시안 mockup-stock-picker.html은 이 파일로 옮기고 지웠다)
+  시안 전용 파일이다. 프로덕션 코드가 아니며 외부 리소스를 쓰지 않는다.
+-->
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>F1 시안: 주가·환율·원화 환산 비교 차트 (방향 B)</title>
+    <style>
+      /* ---- Tailwind v4 preflight 재현 (앱과 같은 base) ---- */
+      *,
+      ::before,
+      ::after {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+        border: 0 solid;
+      }
+      html {
+        line-height: 1.5;
+        -webkit-text-size-adjust: 100%;
+        tab-size: 4;
+        font-family:
+          "Pretendard Variable",
+          Pretendard,
+          -apple-system,
+          BlinkMacSystemFont,
+          system-ui,
+          "Apple SD Gothic Neo",
+          "Malgun Gothic",
+          "Noto Sans KR",
+          sans-serif;
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
+      }
+      h1,
+      h2,
+      h3 {
+        font-size: inherit;
+        font-weight: inherit;
+      }
+      ol,
+      ul {
+        list-style: none;
+      }
+      table {
+        border-collapse: collapse;
+        text-indent: 0;
+        border-color: inherit;
+      }
+      button,
+      input {
+        font: inherit;
+        color: inherit;
+        background-color: transparent;
+        border-radius: 0;
+      }
+      button:not(:disabled) {
+        cursor: pointer;
+      }
+      svg {
+        display: block;
+        vertical-align: middle;
+      }
+      summary {
+        display: list-item;
+      }
+
+      /* ---- 방향 B 토큰. 기존 토큰은 이름을 유지하고 값을 바꾼다(B2) + 새 토큰 ---- */
+      .theme-light {
+        color-scheme: light;
+        --background: #f4f6f9; /* 바뀜: #ffffff */
+        --foreground: #14192b; /* 바뀜: #171717 */
+        --muted: #4b5568; /* 바뀜: #52525b */
+        --line: #d6dbe3; /* 바뀜: #d4d4d8 */
+        --skeleton: #e6eaf0; /* 바뀜: #f4f4f5 */
+        --surface: #ffffff; /* 새: 차트 판 */
+        --series-price: #00809a;
+        --series-rate: #a8620a;
+        --series-krw: #6a3fd4;
+        --rise: #d1242f;
+        --fall: #1f5fc4;
+      }
+      .theme-dark {
+        color-scheme: dark;
+        --background: #0e131b; /* 바뀜: #0a0a0a */
+        --foreground: #e6eaf0; /* 바뀜: #ededed */
+        --muted: #a0aab9; /* 바뀜: #a1a1aa */
+        --line: #2d3646; /* 바뀜: #3f3f46 */
+        --skeleton: #222a37; /* 바뀜: #27272a */
+        --surface: #151b25;
+        --series-price: #14a3ae;
+        --series-rate: #cc8f22;
+        --series-krw: #937cf2;
+        --rise: #ff7b72;
+        --fall: #6cb6ff;
+      }
+
+      /* ---- 시안 바깥 틀 (앱 아님) ---- */
+      body.mockup {
+        background: #d9dce1;
+        color: #18181b;
+        padding: 32px;
+        min-width: 1360px;
+      }
+      .doc {
+        max-width: 1280px;
+        margin-bottom: 32px;
+      }
+      .doc h1 {
+        font-size: 28px;
+        font-weight: 700;
+      }
+      .doc h2 {
+        font-size: 22px;
+        font-weight: 700;
+        margin-top: 48px;
+        padding-top: 16px;
+        border-top: 2px solid #18181b;
+      }
+      .doc h3 {
+        font-size: 17px;
+        font-weight: 700;
+        margin-top: 24px;
+      }
+      .doc p,
+      .doc li {
+        font-size: 15px;
+        margin-top: 8px;
+        max-width: 90ch;
+      }
+      .doc ul.bullets {
+        list-style: disc;
+        padding-left: 20px;
+      }
+      .doc code {
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 13px;
+        background: #f4f4f5;
+        padding: 1px 4px;
+        border-radius: 4px;
+      }
+      .concept {
+        margin-top: 16px;
+        padding: 16px 20px;
+        background: #fff;
+        border-left: 4px solid #18181b;
+        font-size: 18px;
+        font-weight: 600;
+      }
+      .row {
+        display: flex;
+        gap: 32px;
+        align-items: flex-start;
+        flex-wrap: wrap;
+        margin-top: 16px;
+      }
+      .cell-label {
+        font-size: 13px;
+        font-weight: 700;
+        color: #18181b;
+        background: #fafafa;
+        border: 1px solid #a1a1aa;
+        border-bottom: 0;
+        padding: 4px 10px;
+        border-radius: 6px 6px 0 0;
+        display: inline-block;
+      }
+      .frame {
+        width: 1280px;
+        background: var(--background);
+        color: var(--foreground);
+        outline: 1px solid #a1a1aa;
+      }
+      .frame.w375 {
+        width: 375px;
+      }
+      .dtable {
+        width: 100%;
+        max-width: 1280px;
+        background: #fff;
+        font-size: 14px;
+        margin-top: 12px;
+      }
+      .dtable th,
+      .dtable td {
+        border: 1px solid #d4d4d8;
+        padding: 6px 10px;
+        text-align: left;
+        vertical-align: top;
+      }
+      .dtable th {
+        background: #f4f4f5;
+        font-weight: 700;
+      }
+      .dtable td.num {
+        text-align: right;
+        white-space: nowrap;
+      }
+      .swatch {
+        display: inline-block;
+        width: 14px;
+        height: 14px;
+        border-radius: 3px;
+        vertical-align: -2px;
+        margin-right: 4px;
+        outline: 1px solid rgb(0 0 0 / 0.2);
+      }
+
+      /* ================================================================
+         여기부터 앱 화면 (방향 B, 구현에 옮길 스타일). 값은 Tailwind 클래스로 옮긴다.
+         ================================================================ */
+      .page {
+        margin: 0 auto;
+        width: 100%;
+        max-width: 1024px; /* max-w-5xl */
+        padding: 32px 16px; /* px-4 py-8 */
+        word-break: keep-all; /* break-keep */
+      }
+      .page-title {
+        font-size: 24px;
+        line-height: 32px;
+        font-weight: 700;
+      } /* 기존 */
+      .page-desc {
+        margin-top: 8px;
+        color: var(--muted);
+      } /* 기존 */
+      .num {
+        font-variant-numeric: tabular-nums;
+      }
+
+      .f1 {
+        margin-top: 40px;
+      }
+      .f1-head {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px 16px;
+      }
+      .f1-title {
+        font-size: 16px;
+        line-height: 24px;
+        font-weight: 600;
+        text-wrap: balance;
+      }
+      /* 샘플 표시: 도장처럼 각진 2px 잉크 테두리 */
+      .sample-tag {
+        font-size: 14px;
+        line-height: 20px;
+        font-weight: 700;
+        padding: 2px 8px;
+        border: 2px solid var(--foreground);
+        border-radius: 2px;
+      }
+
+      /* 종목 카드: 라디오 그룹 (D12). 카드 전체가 네이티브 라디오의 누름 영역 */
+      .pick {
+        margin-top: 16px;
+      }
+      .pick-label {
+        display: block;
+        font-size: 14px;
+        line-height: 20px;
+        color: var(--muted);
+      }
+      .cards {
+        margin-top: 6px;
+        display: grid;
+        grid-template-columns: repeat(3, 208px);
+        gap: 12px;
+      }
+      .card {
+        position: relative;
+        display: block;
+        min-height: 44px;
+        padding: 10px 12px;
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        cursor: pointer;
+        touch-action: manipulation;
+        -webkit-tap-highlight-color: transparent; /* 누름 피드백은 선택 테두리가 즉시 맡는다 */
+      }
+      .card input {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        margin: 0;
+        opacity: 0;
+        cursor: pointer;
+      }
+      .card .nm {
+        display: block;
+        font-size: 15px;
+        line-height: 20px;
+        font-weight: 600;
+      }
+      .card .tk {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        font-size: 13px;
+        line-height: 18px;
+        color: var(--muted);
+        letter-spacing: 0.04em;
+      }
+      .card .ck {
+        visibility: hidden;
+        flex: none;
+        color: var(--foreground);
+      }
+      .card .rv {
+        display: block;
+        margin-top: 6px;
+        font-size: 18px;
+        line-height: 24px;
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+      }
+      .card .rv .arrow {
+        line-height: 0; /* 작은 기호가 줄 상자를 키우지 않게: 로딩·실패와 카드 높이가 같다 */
+        vertical-align: 0.2em;
+        font-size: 0.6em;
+        margin-right: 2px;
+      }
+      .card:hover {
+        border-color: var(--muted);
+      }
+      .card:has(input:checked) {
+        border: 2px solid var(--foreground);
+        padding: 9px 11px;
+      }
+      .card:has(input:checked) .ck {
+        visibility: visible;
+      }
+      .card:has(input:focus-visible),
+      .card.is-focus {
+        outline: 2px solid var(--foreground);
+        outline-offset: 2px;
+      }
+      /* 카드 수익률 로딩 막대: 줄 높이 24px 안에서 그려 카드 높이가 바뀌지 않는다 */
+      .sk-rv {
+        display: inline-block;
+        width: 84px;
+        height: 14px;
+        border-radius: 4px;
+        background: var(--skeleton);
+        vertical-align: -1px;
+      }
+      .w375 .cards {
+        grid-template-columns: repeat(3, 1fr);
+        gap: 8px;
+      }
+      .w375 .card {
+        padding: 8px;
+      }
+      .w375 .card:has(input:checked) {
+        padding: 7px;
+      }
+      .w375 .card .nm {
+        font-size: 14px;
+        line-height: 18px;
+      }
+      .w375 .card .tk {
+        font-size: 12px;
+        line-height: 16px;
+      }
+      .w375 .card .rv {
+        margin-top: 4px;
+        font-size: 15px;
+        line-height: 20px;
+      }
+      .w375 .sk-rv {
+        width: 64px;
+        height: 12px;
+      }
+
+      /* 차트 판 머리줄: 기간 칩(왼쪽) + 그래프 해석(오른쪽). 375는 두 줄 */
+      .board-head {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 4px 24px;
+        min-height: 52px;
+        padding-bottom: 8px;
+      }
+      .chips {
+        display: flex;
+        flex: none;
+        margin-left: -2px; /* 버튼 안쪽 2px만큼 당겨 보이는 알약 왼쪽 끝을 값 줄과 맞춘다 */
+      }
+      .chips button {
+        touch-action: manipulation;
+        -webkit-tap-highlight-color: transparent;
+        min-height: 44px;
+        min-width: 44px;
+        padding: 0 2px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 999px;
+      }
+      .chips button span {
+        display: block;
+        padding: 5px 10px;
+        font-size: 14px;
+        line-height: 20px;
+        font-weight: 500;
+        color: var(--muted);
+        border-radius: 999px;
+      }
+      .chips button:hover:not([aria-pressed="true"]) span {
+        background: var(--skeleton);
+        color: var(--foreground);
+      }
+      .chips button[aria-pressed="true"] span {
+        color: var(--surface);
+        font-weight: 700;
+        background: var(--foreground);
+      }
+      .chips button:focus-visible,
+      .chips button.is-focus {
+        outline-offset: -2px; /* 판 안에서 잘리지 않게 안쪽으로 */
+      }
+      .insight {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 2px 8px;
+        font-size: 14px;
+        line-height: 20px;
+      }
+      .ins-tag {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        font-size: 13px;
+        line-height: 18px;
+        font-weight: 600;
+        color: var(--muted);
+        padding: 1px 6px 1px 4px;
+        border: 1px solid var(--line);
+        border-radius: 4px;
+      }
+      .ins-label {
+        font-weight: 700;
+      }
+      .ins-why {
+        color: var(--muted);
+        font-variant-numeric: tabular-nums;
+      }
+      .sk-ins {
+        display: inline-block;
+        height: 12px;
+        border-radius: 4px;
+        background: var(--skeleton);
+      }
+      .w375 .board-head {
+        display: block;
+        min-height: 0;
+        padding-bottom: 12px; /* 근거 줄과 값 줄 날짜가 붙어 보이지 않게 */
+      }
+      .w375 .insight {
+        margin-top: 4px;
+        min-height: 44px; /* 두 줄 예약(이름표 22 + 2 + 근거 20): 12조합 실측 최대 44px, 로딩·실패도 같은 높이 */
+        align-content: flex-start;
+      }
+      .w375 .ins-why {
+        flex-basis: 100%;
+      }
+      /* 포커스: 모든 조작 요소 공통 */
+      .frame :focus-visible,
+      .is-focus {
+        outline: 2px solid var(--foreground);
+        outline-offset: 2px;
+      }
+
+      /* 첫 문장: 요약 문장이 범례를 겸한다 */
+      .lede {
+        margin-top: 24px;
+        font-size: 30px;
+        line-height: 42px;
+        font-weight: 500;
+        letter-spacing: -0.015em;
+        max-width: 30em;
+        min-height: 92px; /* 2줄 예약: 상태가 바뀌어도 판이 밀리지 않게 */
+        text-wrap: pretty;
+      }
+      .lede .span {
+        font-size: 16px;
+        letter-spacing: 0;
+        color: var(--muted);
+        font-weight: 400;
+        white-space: nowrap;
+      }
+      .lede .item {
+        white-space: nowrap;
+      }
+      .lede .key {
+        display: inline-block;
+        vertical-align: middle;
+        margin: 0 6px 4px 2px;
+      }
+      .lede b {
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+        letter-spacing: -0.01em;
+      }
+      .lede .arrow {
+        font-size: 0.6em;
+        vertical-align: 0.2em;
+        margin-right: 2px;
+      }
+      /* 로딩: 숫자 자리 막대. 정상 숫자(+28.52%)와 비슷한 폭 */
+      .lede .sk-num {
+        display: inline-block;
+        width: 3.4em;
+        height: 0.6em;
+        border-radius: 4px;
+        background: var(--skeleton);
+        vertical-align: 0.05em;
+      }
+      .w375 .lede {
+        margin-top: 20px;
+        font-size: 22px;
+        line-height: 32px;
+        min-height: 166px; /* 5줄 예약 */
+      }
+      .w375 .lede .span {
+        font-size: 14px;
+      }
+      .up {
+        color: var(--rise);
+      }
+      .down {
+        color: var(--fall);
+      }
+      .flat {
+        color: var(--muted);
+      }
+
+      /* 차트 판: 머리줄(기간 칩 + 해석) + 값 줄(readout) + 차트. 툴팁 대신 값 줄이 바뀐다 */
+      .board {
+        margin-top: 24px;
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 4px 20px 8px;
+      }
+      .w375 .board {
+        margin-left: -16px;
+        margin-right: -16px;
+        border-radius: 0;
+        border-left: 0;
+        border-right: 0;
+        padding: 4px 16px 4px;
+      }
+      .readout {
+        height: 88px;
+        display: grid;
+        grid-template-columns: 152px repeat(3, 1fr);
+        column-gap: 16px;
+        align-content: start;
+        border-bottom: 1px solid var(--line);
+      }
+      .ro-date {
+        font-size: 15px;
+        line-height: 24px;
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+      }
+      .ro-cell {
+        display: grid;
+        grid-template-columns: 28px 1fr;
+        column-gap: 6px;
+        align-items: center;
+      }
+      .ro-name {
+        font-size: 14px;
+        line-height: 20px;
+        color: var(--muted);
+      }
+      .ro-val {
+        grid-column: 2;
+        font-size: 18px;
+        line-height: 24px;
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+      }
+      .ro-idx {
+        grid-column: 2;
+        font-size: 12px;
+        line-height: 16px;
+        color: var(--muted);
+        font-variant-numeric: tabular-nums;
+      }
+      .ro-note {
+        grid-column: 1 / -1;
+        font-size: 12px;
+        line-height: 16px;
+        color: var(--muted);
+        margin-top: 2px;
+        min-height: 16px;
+      }
+      .w375 .readout {
+        height: 120px;
+        grid-template-columns: 28px 1fr auto 72px;
+        column-gap: 6px;
+        align-items: center;
+      }
+      .w375 .ro-date {
+        grid-column: 1 / -1;
+      }
+      .w375 .ro-cell {
+        display: contents;
+      }
+      .w375 .ro-val {
+        grid-column: auto;
+        font-size: 15px;
+        line-height: 22px;
+        text-align: right;
+      }
+      .w375 .ro-idx {
+        grid-column: auto;
+        text-align: right;
+      }
+      .chart {
+        position: relative;
+        height: 300px;
+        touch-action: pan-y; /* 세로 스크롤은 그대로, 가로 끌기는 날짜 이동 */
+        border-radius: 2px;
+      }
+      .w375 .chart {
+        height: 220px;
+      }
+      /* 차트 포커스 링은 안쪽으로: 값 줄 아래선·판 테두리와 겹치지 않게 */
+      .chart:focus-visible,
+      .chart.is-focus {
+        outline-offset: -2px;
+      }
+      .chart svg text {
+        font-size: 12px;
+        fill: var(--muted);
+        font-variant-numeric: tabular-nums;
+      }
+      .chart svg text.end-label {
+        fill: var(--foreground);
+        font-weight: 600;
+      }
+
+      /* 로딩: 판 안의 값 줄·차트 자리에 같은 높이의 막대 */
+      .sk-readout {
+        height: 88px;
+        display: grid;
+        grid-template-columns: 152px repeat(3, 1fr);
+        column-gap: 16px;
+        align-content: start;
+        border-bottom: 1px solid var(--line);
+      }
+      .sk-readout span {
+        display: block;
+        height: 14px;
+        margin-top: 5px;
+        border-radius: 4px;
+        background: var(--skeleton);
+      }
+      .sk-readout span:nth-child(n + 2) {
+        width: 70%;
+      }
+      .sk-readout span:first-child {
+        width: 120px;
+      }
+      .w375 .sk-readout {
+        height: 120px;
+        grid-template-columns: 1fr;
+        row-gap: 10px;
+      }
+      .w375 .sk-readout span {
+        margin-top: 0;
+        width: 100%;
+      }
+      .w375 .sk-readout span:first-child {
+        width: 120px;
+        margin-top: 5px;
+      }
+      .sk-chart {
+        height: 300px;
+        margin-top: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 14px;
+        line-height: 20px;
+        color: var(--muted);
+        background: var(--skeleton);
+        border-radius: 6px;
+        margin-bottom: 0;
+      }
+      .w375 .sk-chart {
+        height: 220px;
+      }
+      .sk-readout span,
+      .sk-chart,
+      .sk-rv,
+      .sk-ins,
+      .lede .sk-num {
+        animation: none;
+      }
+      @media (prefers-reduced-motion: no-preference) {
+        .sk-readout span,
+        .sk-chart,
+        .sk-rv,
+        .sk-ins,
+        .lede .sk-num {
+          animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+        }
+      }
+      @keyframes pulse {
+        50% {
+          opacity: 0.5;
+        }
+      }
+
+      /* 실패·데이터 없음: 판 안에서 왼쪽 정렬, 정상과 같은 높이 */
+      .state {
+        height: 388px;
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        justify-content: center;
+        gap: 8px;
+        padding: 16px 0;
+      }
+      .w375 .state {
+        height: 340px;
+      }
+      .state-title {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 18px;
+        line-height: 26px;
+        font-weight: 700;
+        text-wrap: balance;
+      }
+      .state-title svg {
+        flex: none;
+      }
+      .state-body {
+        font-size: 14px;
+        line-height: 22px;
+        color: var(--muted);
+        max-width: 44ch;
+        text-wrap: pretty;
+      }
+      .retry {
+        touch-action: manipulation;
+        margin-top: 8px;
+        min-height: 44px;
+        padding: 0 20px;
+        background: var(--foreground);
+        color: var(--surface);
+        border-radius: 6px;
+        font-size: 15px;
+        font-weight: 700;
+      }
+
+      /* 날짜별 표 (기본 접힘, M2) */
+      .table-wrap {
+        margin-top: 12px;
+      }
+      .table-wrap > summary {
+        list-style: none;
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        min-height: 44px;
+        font-size: 15px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      .table-wrap > summary::-webkit-details-marker {
+        display: none;
+      }
+      .table-wrap > summary .pm {
+        width: 20px;
+        height: 20px;
+        border: 1.5px solid currentColor;
+        border-radius: 2px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .table-wrap[open] .pm-v {
+        display: none;
+      }
+      .table-scroll {
+        max-height: 360px;
+        overflow: auto;
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+      }
+      .data-table {
+        width: 100%;
+        font-size: 14px;
+        line-height: 20px;
+        font-variant-numeric: tabular-nums;
+      }
+      .data-table caption {
+        text-align: left;
+        padding: 8px 12px;
+        font-weight: 600;
+        caption-side: top;
+      }
+      .data-table th,
+      .data-table td {
+        padding: 6px 12px;
+        white-space: nowrap;
+        border-bottom: 1px solid var(--line);
+      }
+      .data-table thead th {
+        position: sticky;
+        top: 0;
+        background: var(--surface);
+        font-weight: 600;
+        color: var(--muted);
+        text-align: right;
+      }
+      .data-table th[scope="row"],
+      .data-table thead th:first-child {
+        text-align: left;
+        font-weight: 400;
+      }
+      .data-table td {
+        text-align: right;
+      }
+      .data-table .carry {
+        display: block;
+        font-size: 12px;
+        line-height: 16px;
+        color: var(--muted);
+      }
+      .w375 .data-table th,
+      .w375 .data-table td {
+        padding: 6px 6px;
+      }
+      .w375 .data-table thead th {
+        white-space: normal;
+        vertical-align: bottom;
+      }
+
+      /* 주석: 2px 잉크 선 아래 이름표 목록 */
+      .notes {
+        margin-top: 32px;
+        padding-top: 16px;
+        border-top: 2px solid var(--foreground);
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 12px 40px;
+        font-size: 14px;
+        line-height: 20px;
+      }
+      .notes div {
+        display: grid;
+        grid-template-columns: 64px 1fr;
+        gap: 12px;
+      }
+      .notes dt {
+        font-weight: 700;
+      }
+      .notes dd {
+        color: var(--muted);
+        max-width: 60ch;
+      }
+      .notes dd strong {
+        color: var(--foreground);
+        font-weight: 600;
+      }
+      .w375 .notes {
+        grid-template-columns: 1fr;
+      }
+      .w375 .notes div {
+        grid-template-columns: 56px 1fr;
+      }
+      .nowrap {
+        white-space: nowrap;
+      }
+      .sr-only {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        margin: -1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        white-space: nowrap;
+        border-width: 0;
+      }
+    </style>
+  </head>
+  <body class="mockup">
+    <div class="doc">
+      <h1>F1 시안: 주가·환율·원화 환산 비교 차트 (방향 B 확정)</h1>
+      <p class="concept">
+        콘셉트: "원화로 얼마가 됐나"를 한 문장으로 먼저 말하고, 그 문장이 곧 범례가 된다. 차트는 그
+        문장을 확인하는 근거 판이다.
+      </p>
+      <p>
+        근거: <code>docs/features/f1-return-chart/plan.md</code> (D1~D14),
+        <code>analysis.md</code> (E1~E5). 고정 범위 2025-07-28 ~ 2026-07-28 (E2). 작성일 2026-12-05.
+        개발자 결정 B1(방향 B 채택)·B2(기존 토큰 값 변경 + <code>--surface</code>)와 D11~D14(가상
+        회사명·티커, 종목 라디오 카드, 차트 판 머리줄 기간 칩, 그래프 해석 라벨, 차트 직접 기간 선택
+        제외)를 반영했다. 상단 영역 비교 시안(<code>mockup-stock-picker.html</code>)의 내용은 이
+        파일로 옮기고 그 파일은 지웠다.
+      </p>
+      <ul class="bullets">
+        <li>
+          칸마다 "상태 / 모드 / 폭" 라벨을 달았다. 다크 칸은 OS 설정이 아니라 래퍼
+          클래스(<code>.theme-dark</code>)로 다크 토큰을 적용했다. 구현은
+          <code>prefers-color-scheme</code> 기준, 토글 없음 (D8).
+        </li>
+        <li>
+          정상 칸의 차트는 실제로 조작할 수 있다. 마우스를 올리거나, 차트에 Tab으로 들어가
+          ←/→/Home/End로 날짜를 옮기고 Esc로 끝 날짜로 돌린다. 375px 칸은 탭·가로 끌기로 날짜를
+          옮긴다. 값은 차트 판 위쪽의 고정 값 줄에 나온다(툴팁 상자 없음). 날짜별 표는 펼쳐 볼 수
+          있다. <strong>모든 칸의 종목 카드와 기간 칩도 눌러 볼 수 있다</strong>(마우스·Tab·화살표).
+          누르면 그 칸이 새 종목·기간으로 다시 그려져 카드 머리줄 문구, 카드 숫자, 첫 문장, 해석
+          라벨, 차트가 함께 바뀐다.
+        </li>
+        <li>
+          <strong>시안용 예시 값.</strong> 주가는 가상 종목의 합성 값이다. 기간 시작 값은 3종목 ×
+          4기간 해석 결과표의 달러 주가 변동률에 정확히 맞췄고, 그 사이 경로는 임의다. 환율 선도
+          시안용으로 만든 경로이고, 기간 시작·끝 값만 analysis.md의 ECB 실측 변동률(1M −5.01%, 3M
+          −1.18%, 6M +2.14%, 1Y +5.34%)에 맞췄다. 구현은 Frankfurter v2 ECB 실제 값을 쓴다. 칸 안의
+          일별 숫자를 실제 값이나 합성 데이터 확정값으로 옮기지 않는다(합성 데이터 확정은 설계·실행
+          작업 2).
+        </li>
+        <li>
+          페이지 제목·설명(<code>page.tsx</code>)은 기존 화면이라 구조는 그대로 두고, B2에 따라 새
+          토큰 색만 따른다. 그 아래 F1 영역을 새로 그렸다.
+        </li>
+      </ul>
+    </div>
+
+    <div id="cells"></div>
+
+    <div class="doc" id="decisions">
+      <h2>화면 결정</h2>
+      <p>설계(design.md)와 구현이 참조하는 값이다. 설계는 이 수치를 다시 적지 않는다.</p>
+
+      <h3>1. 색 토큰</h3>
+      <p>
+        기존 토큰 5개는 이름을 그대로 두고 값만 바꾼다(B2). 새 토큰 6개를 <code>:root</code>와 다크
+        미디어 쿼리에 더하고 <code>@theme inline</code>에 <code>--color-*</code>로 연결한다. 표의
+        대비는 브라우저에서 토큰 값으로 계산해 채운다. D11~D14(카드·칩·해석 라벨)는 이 토큰만 쓰고
+        새 토큰을 더하지 않는다.
+      </p>
+      <table class="dtable">
+        <thead>
+          <tr>
+            <th>토큰</th>
+            <th>용도</th>
+            <th>라이트 (현재 → 새)</th>
+            <th>라이트 대비</th>
+            <th>다크 (현재 → 새)</th>
+            <th>다크 대비</th>
+          </tr>
+        </thead>
+        <tbody id="token-rows"></tbody>
+      </table>
+      <p>
+        대비 기준: 글자 토큰은 <code>--background</code>와 <code>--surface</code> 위 두 값(본문
+        4.5:1, 낮은 값 기준). 계열 색은 그래픽 3:1(WCAG 1.4.11)로, 선은 판 위, 문장 안 키는 바탕
+        위에 놓여 두 값을 모두 적었다. <code>--line</code>·<code>--skeleton</code>·판 둘레·비선택
+        카드 테두리는 장식이라 대비 기준이 없다(카드의 경계는 글자와 누름 영역이 드러내고, 선택은
+        2px <code>--foreground</code> 테두리 + 체크 기호로 보인다).
+      </p>
+      <table class="dtable">
+        <thead>
+          <tr>
+            <th>D11~D14 요소의 짝 대비</th>
+            <th>라이트</th>
+            <th>다크</th>
+            <th>기준</th>
+          </tr>
+        </thead>
+        <tbody id="pair-rows"></tbody>
+      </table>
+      <p>
+        계열 팔레트 <code>validate_palette.js --pairs all</code>(2026-12-05 다시 돌림): 라이트
+        (#00809a, #a8620a, #6a3fd4 / 판 #ffffff) ALL PASS, CVD 최소 ΔE 13.5(deutan, 원화↔주가), 정상
+        시각 최소 21.0. 다크 (#14a3ae, #cc8f22, #937cf2 / 판 #151b25) ALL PASS, CVD 최소 ΔE 11.2,
+        정상 시각 최소 19.6. 계열 색은 글자에 쓰지 않는다(글자는 항상
+        <code>--foreground</code>·<code>--muted</code>, 변동률만
+        <code>--rise</code>·<code>--fall</code>). 해석 라벨도 방향이 아니라 해석이라 상승·하락 색을
+        쓰지 않는다.
+      </p>
+
+      <h3>2. 크기·간격·글자 (preflight 적용 기준)</h3>
+      <table class="dtable">
+        <thead>
+          <tr>
+            <th>요소</th>
+            <th>PC (1280px)</th>
+            <th>모바일 (375px)</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>F1 영역</td>
+            <td colspan="2">
+              기존 <code>main</code>(<code>max-w-5xl px-4 py-8</code>) 안, 설명 문단 아래 40px.
+              콘텐츠 폭 PC 992px, 모바일 343px. 영역 전체 <code>break-keep</code>.
+            </td>
+          </tr>
+          <tr>
+            <td>글자 단계</td>
+            <td colspan="2">
+              12 · 13 · 14 · 15 · 16 · 18 · 22 · 30px. 숫자는 모두 <code>tabular-nums</code>. 30px
+              문장은 자간 −0.015em, 숫자 700, 나머지 500.
+            </td>
+          </tr>
+          <tr>
+            <td>제목 줄</td>
+            <td colspan="2">
+              h2 16/24px 600 + 샘플 도장(14/20px 700, 2px <code>--foreground</code> 테두리, 둥글기
+              2px, 안쪽 2/8px) 양 끝 정렬, 좁으면 줄바꿈(세로 8px).
+            </td>
+          </tr>
+          <tr>
+            <td>카드 그룹 머리줄 <strong>D12</strong></td>
+            <td colspan="2">
+              제목 줄 아래 16px. 14/20px <code>--muted</code> "종목 · {기간} 원화 환산 수익률".
+              카드는 그 아래 6px.
+            </td>
+          </tr>
+          <tr>
+            <td>종목 카드 <strong>D12</strong></td>
+            <td>
+              3열 208px, 간격 12px(카드 줄 폭 648px, 왼쪽 정렬). 배경 <code>--surface</code>, 1px
+              <code>--line</code>, 둥글기 8px, 안쪽 10/12px. 회사명 15/20px 600, 티커 13/18px
+              <code>--muted</code> 자간 0.04em, 수익률 위 6px 18/24px 700 tabular. 카드 높이
+              90px(모든 상태 같음).
+            </td>
+            <td>
+              3열 1fr(약 109px), 간격 8px, 안쪽 8px. 회사명 14/18px(두 줄까지, 단어 단위 줄바꿈),
+              티커 12/16px, 수익률 위 4px 15/20px. 카드 높이 94px(모든 상태 같음).
+            </td>
+          </tr>
+          <tr>
+            <td>카드 선택·체크</td>
+            <td colspan="2">
+              선택 = 2px <code>--foreground</code> 테두리(안쪽을 1px 줄여 크기 유지) + 티커 줄
+              오른쪽 16px 체크(<code>--foreground</code>). 체크를 회사명 줄이 아니라 티커 줄에 둔
+              이유: 375 카드에서 "Brightmoor"가 체크와 한 줄에 들어가지 않는다. 비선택 호버 = 테두리
+              <code>--muted</code>. 수익률 ▲/▼는 0.6em, <code>line-height: 0</code>(기호가 줄 상자를
+              키우지 않게).
+            </td>
+          </tr>
+          <tr>
+            <td>카드 로딩 막대</td>
+            <td>수익률 자리 84×14px <code>--skeleton</code>, 둥글기 4px, 줄 높이 24px 안.</td>
+            <td>64×12px, 줄 높이 20px 안.</td>
+          </tr>
+          <tr>
+            <td>첫 문장 (요약 + 범례)</td>
+            <td>
+              카드 아래 24px, 30/42px, 최대 30em, 최소 높이 92px(2줄 + 키). 기간 날짜 괄호는 16px
+              <code>--muted</code> 400.
+            </td>
+            <td>
+              아래 20px, 22/32px, 최소 높이 166px(5줄), 날짜 괄호 14px. 최소 높이는 로딩·실패에서
+              판이 밀리지 않게(CLS) 한다.
+            </td>
+          </tr>
+          <tr>
+            <td>문장 안 범례 키</td>
+            <td colspan="2">
+              28×14px SVG(선 + 끝 표식, 계열과 같은 굵기·점선), 바깥 여백 왼 2 · 오른 6 · 아래 4px.
+              키·이름·변동률은 한 덩어리로 줄바꿈하지 않는다. 변동률 ▲/▼(0.6em) + 부호 + 숫자.
+            </td>
+          </tr>
+          <tr>
+            <td>차트 판</td>
+            <td>
+              첫 문장 아래 24px. 배경 <code>--surface</code>, 1px <code>--line</code>, 둥글기 10px,
+              안쪽 4/20/8px. 판 전체 높이 454px(모든 상태 같음).
+            </td>
+            <td>
+              좌우 끝까지(−16px), 둥글기·좌우 테두리 없음, 안쪽 4/16/4px. 판 전체 높이 454px(모든
+              상태 같음).
+            </td>
+          </tr>
+          <tr>
+            <td>판 머리줄 <strong>D12·D13</strong></td>
+            <td>
+              한 줄: 왼쪽 기간 칩, 오른쪽 그래프 해석(양 끝 정렬, 사이 최소 24px). 높이 52px(칩 44 +
+              아래 8px). 12조합 모두 한 줄에 들어감(실측).
+            </td>
+            <td>
+              두 줄: 칩 줄(왼쪽 정렬) → 아래 4px 그래프 해석(최소 높이 44px 예약: 이름표·라벨 22px +
+              2 + 근거 20px) → 아래 12px. 머리줄 높이 104px(모든 상태 같음).
+            </td>
+          </tr>
+          <tr>
+            <td>기간 칩 <strong>D12</strong></td>
+            <td colspan="2">
+              버튼 높이·최소 폭 44px, 좌우 2px. 보이는 알약 안쪽 5/10px, 14/20px, 둥글기 999px.
+              비선택 500 <code>--muted</code>, 호버 <code>--skeleton</code> 배경 + 글자
+              <code>--foreground</code>. 선택 700, <code>--foreground</code> 채움 + 글자
+              <code>--surface</code>. 칩 줄은 왼쪽으로 2px 당겨 알약 왼쪽 끝을 값 줄과 맞춘다.
+              포커스 링은 안쪽(−2px, 판 테두리에 잘리지 않게).
+            </td>
+          </tr>
+          <tr>
+            <td>그래프 해석 <strong>D13</strong></td>
+            <td colspan="2">
+              이름표 "그래프 해석": 14px 선 아이콘 + 13/18px 600 <code>--muted</code>, 1px
+              <code>--line</code> 테두리, 둥글기 4px, 안쪽 1/6/1/4px(높이 22px). 라벨 14/20px 700
+              <code>--foreground</code>, 근거 14/20px <code>--muted</code> tabular. 요소 사이 8px,
+              모바일은 근거가 다음 줄(<code>flex-basis: 100%</code>). 로딩 막대 높이 12px, PC
+              132·240px / 모바일 150·260px(모바일은 두 번째 막대가 둘째 줄).
+            </td>
+          </tr>
+          <tr>
+            <td>값 줄 (툴팁 대체)</td>
+            <td>
+              머리줄 바로 아래, 높이 88px 고정, 아래 1px <code>--line</code>. 날짜 칸 152px(15/24px
+              600) + 계열 3칸(키 28 · 이름 14px <code>--muted</code> · 값 18/24px 600 · 지수
+              12/16px). 이전 날짜 환율 주석 12/16px 한 줄(자리 예약).
+            </td>
+            <td>
+              높이 120px 고정. 날짜 한 줄 + 계열 3행(키 28 · 이름 · 값 15/22px · 지수 72px 열) +
+              주석 한 줄.
+            </td>
+          </tr>
+          <tr>
+            <td>차트</td>
+            <td>높이 300px. 안쪽 여백 위 24, 오른쪽 88(선 끝 이름표), 아래 28, 왼쪽 40px.</td>
+            <td>높이 220px. 여백 위 24, 오른쪽 16, 아래 28, 왼쪽 36px. 선 끝 이름표 없음.</td>
+          </tr>
+          <tr>
+            <td>선 위계</td>
+            <td colspan="2">
+              원화 환산 3px 실선(맨 위에 그림), 달러 주가 2px 실선, 환율 2px 점선 6/4. round
+              join/cap. 끝 표식: 원 r=4 · 사각 8×8 · 마름모 대각 10, 2px
+              <code>--surface</code> 테두리. 100 기준선 1.5px <code>--foreground</code> + 눈금 "100"
+              700 <code>--foreground</code>. 나머지 격자 1px <code>--line</code>, 눈금 12px
+              <code>--muted</code>. 축 제목 "지수 (시작일 = 100)" 12px 왼쪽 위.
+            </td>
+          </tr>
+          <tr>
+            <td>선 끝 이름표 (PC)</td>
+            <td>
+              끝 표식 오른쪽 10px, 12px 600 <code>--foreground</code>("달러 주가", "환율", "원화
+              환산"). 세로 간격 16px 미만이면 아래로 밀고, 아래 여백을 넘으면 위로 되민다.
+            </td>
+            <td>없음(문장 안 키와 값 줄이 이름을 보인다)</td>
+          </tr>
+          <tr>
+            <td>Y축 눈금</td>
+            <td colspan="2">
+              데이터 범위에 맞춘 깔끔한 간격(1, 2, 5, 10, 20, 50) 4~6개. 100은 항상 포함. 2.5는 뺐다
+              ("112.5"가 모바일 왼쪽 여백 36px를 넘는다).
+            </td>
+          </tr>
+          <tr>
+            <td>X축 눈금</td>
+            <td>1년·6M·3M: 매월 "25.08"; 1M: 매주 월요일 "7/6".</td>
+            <td>1년: 3개월마다; 6M: 2개월마다; 3M: 매월; 1M: 2주마다.</td>
+          </tr>
+          <tr>
+            <td>십자선·점</td>
+            <td colspan="2">
+              세로 1px <code>--muted</code>. 계열마다 끝 표식과 같은 모양의 점, 2px
+              <code>--surface</code> 테두리.
+            </td>
+          </tr>
+          <tr>
+            <td>로딩</td>
+            <td colspan="2">
+              카드 수익률 막대, 문장 숫자 자리 3.4em×0.6em 막대, 해석 라벨·근거 막대, 값 줄 자리
+              막대(날짜 120px + 계열 3개), 차트 자리 같은 높이 <code>--skeleton</code> 블록(둥글기
+              6px) + 가운데 14px 문구. 펄스 2s(움직임 줄이기면 멈춤). 카드·머리줄·판 높이가 정상과
+              같아 CLS 없음(27칸 실측).
+            </td>
+          </tr>
+          <tr>
+            <td>실패·데이터 없음</td>
+            <td colspan="2">
+              판 안, 값 줄 + 차트와 같은 높이(388/340px), 왼쪽 정렬, 세로 가운데. 제목 18/26px 700 +
+              20px 아이콘(간격 8px), 본문 14/22px <code>--muted</code> 최대 44ch. "다시 시도"는
+              <code>--foreground</code>로 채운 버튼(글자 <code>--surface</code>), 높이 44px, 좌우
+              20px, 15px 700, 둥글기 6px. 카드 수익률·해석 라벨은 "–"(<code>--muted</code>).
+            </td>
+          </tr>
+          <tr>
+            <td>날짜별 표</td>
+            <td colspan="2">
+              판 아래 12px. 펼치기 줄 높이 44px, 15px 600, 앞에 20px 사각 +/− 표시. 표 상자
+              <code>--surface</code>, 1px <code>--line</code>, 둥글기 10px, 최대 높이 360px 스크롤,
+              머리줄 고정. 셀 6/12px(모바일 6/6px, 머리줄만 줄바꿈), 14/20px tabular-nums, 숫자
+              오른쪽 정렬.
+            </td>
+          </tr>
+          <tr>
+            <td>주석</td>
+            <td>
+              표(없으면 판) 아래 32px, 위 2px <code>--foreground</code> 선 + 16px. 이름표 목록
+              2열(열 사이 40px, 줄 사이 12px), 이름 64px 700, 내용 14/20px <code>--muted</code>.
+            </td>
+            <td>1열, 이름 56px.</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h3>3. 문구</h3>
+      <table class="dtable">
+        <thead>
+          <tr>
+            <th>위치</th>
+            <th>문구</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>영역 제목 (h2)</td>
+            <td>주가·환율·원화 환산 비교</td>
+          </tr>
+          <tr>
+            <td>샘플 표시 (모든 상태)</td>
+            <td>샘플 데이터 · 실제 시세 아님</td>
+          </tr>
+          <tr>
+            <td>카드 그룹 머리줄 <strong>D12</strong></td>
+            <td>
+              "종목 · 1개월 원화 환산 수익률" / "… 3개월 …" / "… 6개월 …" / "종목 · 1년 원화 환산
+              수익률". 선택 기간을 따라 바뀐다.
+            </td>
+          </tr>
+          <tr>
+            <td>종목 카드 <strong>D11·D12</strong></td>
+            <td>
+              순서 고정: Halvorsen Robotics / HLVR · Brightmoor Foods / BRMF · Corvane Logistics /
+              CRVN. 기본 선택 HLVR. 수익률은 선택 기간의 원화 환산 변동률("▲+28.52%"), 보합은
+              "0.00%"(기호 없음). 시나리오 설명("꾸준한 상승" 등)은 화면에 내지 않는다(D11).
+            </td>
+          </tr>
+          <tr>
+            <td>기간 칩</td>
+            <td>1개월 · 3개월 · 6개월 · 1년 (기본 1년, M4). 시각 라벨 없음, 그룹 이름 "기간"</td>
+          </tr>
+          <tr>
+            <td>첫 문장 (요약 + 범례)</td>
+            <td>
+              "1년간 (2025-07-28 ~ 2026-07-28) [키]달러 주가는 ▲+22.00%, [키]환율은 ▲+5.34%,
+              [키]원화 환산 주가는 ▲+28.52% 움직였습니다." 기간 이름은
+              1개월간·3개월간·6개월간·1년간. 표시 자릿수에서 0이면 "0.00%"(기호·부호 없음). 범례가
+              따로 없다. 종목 이름은 문장에 넣지 않는다(바로 위 선택된 카드가 보인다).
+            </td>
+          </tr>
+          <tr>
+            <td>캡션 <strong>지움</strong></td>
+            <td>
+              이전 시안의 "샘플 A 가상 종목, 꾸준한 상승" 줄은 없앴다. 종목 이름은 카드가,
+              시나리오는 해석 라벨이 대신한다(D11).
+            </td>
+          </tr>
+          <tr>
+            <td>그래프 해석 <strong>D13</strong></td>
+            <td>
+              이름표 "그래프 해석" + 라벨 + 근거. 라벨·근거 문구는 4절 규칙 표. 예: "그래프 해석
+              <b>환율이 수익을 키움</b> 원화 환산 +28.52%가 달러 주가 +22.00%보다 높음". 숫자는 요약
+              문장과 같은 포맷(<code>Intl</code> ko-KR, 부호, 소수 둘째 자리).
+            </td>
+          </tr>
+          <tr>
+            <td>축 제목</td>
+            <td>지수 (시작일 = 100)</td>
+          </tr>
+          <tr>
+            <td>선 끝 이름표 (PC)</td>
+            <td>달러 주가 · 환율 · 원화 환산</td>
+          </tr>
+          <tr>
+            <td>값 줄 (툴팁 대체)</td>
+            <td>
+              날짜 "2026-07-28 (화)" / 계열마다 이름("달러 주가", "USD/KRW 환율", "원화 환산 주가")
+              + 실제 값("$183.00", "1,459.00원", "266,997원") + "지수 122.0". 환율을 이전 날짜에서
+              가져왔으면 "환율은 2025-12-24 값 (그날 환율 없음)". 기본은 끝 날짜.
+            </td>
+          </tr>
+          <tr>
+            <td>표 펼치기 / 표 제목</td>
+            <td>
+              "날짜별 값 표 보기 (N일)" / 캡션 "Halvorsen Robotics (HLVR) · 1년 날짜별 값". 열:
+              날짜, 달러 주가, 환율(원/달러), 원화 환산 주가(원). 이전 날짜 환율을 쓴 칸 아래 "12-24
+              환율".
+            </td>
+          </tr>
+          <tr>
+            <td>로딩</td>
+            <td>환율을 불러오는 중… (숨긴 문구: 카드·문장·해석 라벨 자리마다 "불러오는 중")</td>
+          </tr>
+          <tr>
+            <td>실패</td>
+            <td>
+              제목 "환율을 불러오지 못했습니다" / 본문 "환율 서버에 연결하지 못했거나 응답이
+              올바르지 않습니다. 잠시 뒤 다시 시도하세요." / 버튼 "다시 시도". 네트워크·HTTP·형식
+              오류 모두 같은 문구(E5).
+            </td>
+          </tr>
+          <tr>
+            <td>데이터 없음</td>
+            <td>
+              제목 "표시할 환율 데이터가 없습니다" / 본문 "응답은 받았지만 2025-07-28 ~ 2026-07-28
+              범위에 맞출 환율이 없어 차트와 표를 그릴 수 없습니다." 버튼 없음(E5).
+            </td>
+          </tr>
+          <tr>
+            <td>값 없음 (실패·데이터 없음)</td>
+            <td>보이는 "–" + 숨긴 "값 없음". 카드 수익률, 문장 숫자, 해석 라벨 자리 공통</td>
+          </tr>
+          <tr>
+            <td>주석 (모든 상태)</td>
+            <td>
+              주가 "가상 종목(가상 회사명·티커)의 합성 데이터" / 환율 "ECB 기준환율, Frankfurter
+              경유 · 기준일 2026-07-28" / 계산 "지수·변동률·그래프 해석은 이 서비스가 계산함" / 시각
+              차이 "환율은 유럽 시간 오후 4시 무렵 고시값, 주가는 미국 동부 시간 오후 4시 종가라
+              같은 날짜라도 약 6시간 차이가 있습니다. 주가 날짜마다 그날이나 그 이전의 가장 최근
+              환율을 씁니다."
+            </td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h3>4. 그래프 해석 규칙 (D13)</h3>
+      <p>
+        입력은 이미 화면에 있는 세 변동률뿐이다: 달러 주가 s, 환율 r, 원화 환산 k(기간 시작일 대비).
+        주가 몫·환율 몫 %p 분해(F2)는 쓰지 않는다. 임계값 ε = 0.5%. 규칙은 6개이고 위에서부터 처음
+        맞는 규칙을 쓴다. 규칙 2~5는 k(또는 r과 s의 크기)로 두 갈래(a·b)로 나뉜다. 비교는 표시 값이
+        아니라 반올림 전 계산 값으로 한다(NUM-1). 2차 비교 시안의 10줄 규칙과 같은 내용이고, 묶음만
+        6개로 정리했다.
+      </p>
+      <table class="dtable">
+        <thead>
+          <tr>
+            <th>규칙</th>
+            <th>상황</th>
+            <th>갈래 조건</th>
+            <th>라벨</th>
+            <th>근거 문구 (라벨 옆, <code>--muted</code>)</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>1</td>
+            <td>환율이 거의 그대로: |r| &lt; ε</td>
+            <td>–</td>
+            <td>환율 영향 작음</td>
+            <td>환율 변동이 ±0.5% 안</td>
+          </tr>
+          <tr>
+            <td rowspan="2">2</td>
+            <td rowspan="2">주가가 거의 그대로: |s| &lt; ε</td>
+            <td>2a: k ≥ 0</td>
+            <td>원화 수익 대부분이 환율에서</td>
+            <td>달러 주가 {s}는 거의 그대로, 환율 {r}</td>
+          </tr>
+          <tr>
+            <td>2b: k &lt; 0</td>
+            <td>원화 손실 대부분이 환율에서</td>
+            <td>달러 주가 {s}는 거의 그대로, 환율 {r}</td>
+          </tr>
+          <tr>
+            <td rowspan="2">3</td>
+            <td rowspan="2">둘 다 오름: s &gt; 0, r &gt; 0</td>
+            <td>3a: r ≥ s</td>
+            <td>원화 수익 대부분이 환율에서</td>
+            <td>환율 {r}가 달러 주가 {s}보다 크게 움직임</td>
+          </tr>
+          <tr>
+            <td>3b: r &lt; s</td>
+            <td>환율이 수익을 키움</td>
+            <td>원화 환산 {k}가 달러 주가 {s}보다 높음</td>
+          </tr>
+          <tr>
+            <td rowspan="2">4</td>
+            <td rowspan="2">주가 오름, 환율 내림: s &gt; 0, r &lt; 0</td>
+            <td>4a: k &gt; 0</td>
+            <td>환율이 수익을 깎음</td>
+            <td>원화 환산 {k}가 달러 주가 {s}보다 낮음</td>
+          </tr>
+          <tr>
+            <td>4b: k ≤ 0</td>
+            <td>환율이 수익을 손실로 바꿈</td>
+            <td>달러 주가는 {s}, 원화 환산은 {k}</td>
+          </tr>
+          <tr>
+            <td rowspan="2">5</td>
+            <td rowspan="2">주가 내림, 환율 오름: s &lt; 0, r &gt; 0</td>
+            <td>5a: k &lt; 0</td>
+            <td>환율이 손실을 줄임</td>
+            <td>원화 환산 {k}가 달러 주가 {s}보다 덜 내림</td>
+          </tr>
+          <tr>
+            <td>5b: k ≥ 0</td>
+            <td>환율이 손실을 수익으로 바꿈</td>
+            <td>달러 주가는 {s}, 원화 환산은 {k}</td>
+          </tr>
+          <tr>
+            <td>6</td>
+            <td>둘 다 내림: s &lt; 0, r &lt; 0</td>
+            <td>–</td>
+            <td>환율이 손실을 키움</td>
+            <td>원화 환산 {k}가 달러 주가 {s}보다 더 내림</td>
+          </tr>
+        </tbody>
+      </table>
+      <ul class="bullets">
+        <li>
+          규칙 3~6의 s·r 부호는 규칙 1·2를 지난 뒤라 |s|, |r| ≥ ε이다. 3a "r ≥ s"는 교차항을 빼면
+          환율이 원화 변동의 절반 이상이라는 뜻에 가깝다. 정확한 몫은 F2에서 %p로 보인다.
+        </li>
+        <li>
+          조사: "%" 뒤는 "퍼센트"로 읽어 "가/는"을 쓴다. 2차 비교 시안의 3a 근거 "환율 {r}이"를
+          "환율 {r}가"로 고쳤다.
+        </li>
+        <li>
+          {s}·{r}·{k}는 요약 문장과 같은 포맷 함수(<code>Intl</code> ko-KR, 부호, 소수 둘째 자리,
+          NUM-2). 비교는 원값, 방향 기호는 쓰지 않는다(라벨은 방향이 아니라 해석).
+        </li>
+      </ul>
+      <p>
+        <strong>3종목 × 4기간 결과</strong> (이 시안의 데이터로 계산. 2차 비교 시안 결과표와 같다):
+      </p>
+      <div id="matrix"></div>
+
+      <h3>5. 상태별 표시</h3>
+      <table class="dtable">
+        <thead>
+          <tr>
+            <th>요소</th>
+            <th>정상</th>
+            <th>로딩</th>
+            <th>실패</th>
+            <th>데이터 없음</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>제목·샘플 도장·주석</td>
+            <td colspan="4">
+              항상 같은 자리에 보임(C8). 기준일은 고정 범위 끝 2026-07-28을 모든 상태에서 표시(M1)
+            </td>
+          </tr>
+          <tr>
+            <td>카드 그룹 머리줄</td>
+            <td colspan="4">항상 "종목 · {기간} 원화 환산 수익률"</td>
+          </tr>
+          <tr>
+            <td>종목 카드</td>
+            <td>회사명 · 티커 · 수익률. 고를 수 있음</td>
+            <td>
+              회사명 · 티커 · 수익률 자리 막대. <strong>고를 수 있음</strong>(M5): 선택 표시가 바로
+              바뀌고 환율이 오면 새 종목으로 그린다
+            </td>
+            <td>회사명 · 티커 · "–". 고를 수 있음</td>
+            <td>회사명 · 티커 · "–". 고를 수 있음</td>
+          </tr>
+          <tr>
+            <td>첫 문장 (요약 + 범례)</td>
+            <td>키 + 이름 + 변동률</td>
+            <td>키 + 이름 + 숫자 자리 막대</td>
+            <td>키 + 이름 + "–"</td>
+            <td>키 + 이름 + "–"</td>
+          </tr>
+          <tr>
+            <td>기간 칩</td>
+            <td colspan="4">항상 보이고 누를 수 있음(선택 상태 유지)</td>
+          </tr>
+          <tr>
+            <td>그래프 해석</td>
+            <td>이름표 + 라벨 + 근거</td>
+            <td>이름표 + 막대 두 개</td>
+            <td>이름표 + "–" (M6)</td>
+            <td>이름표 + "–" (M6)</td>
+          </tr>
+          <tr>
+            <td>값 줄</td>
+            <td>끝 날짜 값, 날짜 이동 시 갱신</td>
+            <td>막대</td>
+            <td colspan="2">없음 (판 안이 상태 영역으로 바뀜)</td>
+          </tr>
+          <tr>
+            <td>차트 자리</td>
+            <td>차트</td>
+            <td>스켈레톤 + "환율을 불러오는 중…"</td>
+            <td>상태 영역 + 다시 시도</td>
+            <td>상태 영역, 버튼 없음</td>
+          </tr>
+          <tr>
+            <td>날짜별 표</td>
+            <td>접힌 상태로 보임 (M2)</td>
+            <td>없음</td>
+            <td>없음</td>
+            <td>없음</td>
+          </tr>
+          <tr>
+            <td>다시 시도를 누르면</td>
+            <td colspan="4">
+              로딩 상태로 돌아간다(같은 스켈레톤). 포커스는 판 안 상태 영역으로 옮긴다.
+            </td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h3>6. 접근성 표현 (역할·키보드)</h3>
+      <p>
+        DOM·읽기·Tab 순서는 보이는 순서 그대로다(D12): 제목 → 샘플 도장 → 카드 그룹 → 첫 문장 → 기간
+        칩 → 그래프 해석 → 차트 → 표 → 주석. PC에서 칩을 판 머리줄 <strong>왼쪽</strong>에 둔 이유가
+        이것이다(M7). Tab 정지는 카드 그룹 1 + 칩 4 + 차트 1 + 표 펼치기 1(+ 펼친 표 1).
+      </p>
+      <table class="dtable">
+        <thead>
+          <tr>
+            <th>요소</th>
+            <th>역할·속성</th>
+            <th>키보드</th>
+            <th>스크린리더 문구</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>F1 영역</td>
+            <td><code>&lt;section aria-labelledby&gt;</code> + <code>h2</code></td>
+            <td>–</td>
+            <td>"주가·환율·원화 환산 비교"</td>
+          </tr>
+          <tr>
+            <td>샘플 도장</td>
+            <td>일반 <code>p</code> (장식 아님, 읽힌다)</td>
+            <td>–</td>
+            <td>"샘플 데이터 · 실제 시세 아님"</td>
+          </tr>
+          <tr>
+            <td>종목 카드 <strong>D12</strong></td>
+            <td>
+              <code>role="radiogroup"</code> + <code>aria-labelledby</code>=카드 그룹 머리줄. 카드는
+              <code>label</code> 안 네이티브 <code>input type="radio"</code>(같은 <code>name</code>,
+              투명하게 카드 전체를 덮음). 접근 이름은 카드 글자 그대로. ▲/▼·체크 SVG는
+              <code>aria-hidden</code>(UI-5)
+            </td>
+            <td>
+              Tab 한 번으로 그룹 진입(선택된 카드에 포커스) → ←/→/↑/↓로 이동하며 바로 선택(네이티브
+              라디오 동작) → Tab으로 그룹을 나가 첫 문장 다음 칩으로
+            </td>
+            <td>
+              "종목 · 1년 원화 환산 수익률, 라디오 그룹" → "Halvorsen Robotics HLVR +28.52%, 라디오
+              버튼, 선택됨, 3개 중 1번째". 로딩은 "… HLVR 불러오는 중", 실패는 "… HLVR 값 없음"
+            </td>
+          </tr>
+          <tr>
+            <td>첫 문장</td>
+            <td>
+              일반 <code>p</code>, 차트의 텍스트 대안(UI-8)이자 범례. 키 SVG·▲/▼는
+              <code>aria-hidden</code>(UI-5). 로딩 막대는 <code>aria-hidden</code> + 숨긴 "불러오는
+              중", 실패·데이터 없음 "–"는 <code>aria-hidden</code> + 숨긴 "값 없음"
+            </td>
+            <td>–</td>
+            <td>
+              "1년간 (2025-07-28 ~ 2026-07-28) 달러 주가는 +22.00%, 환율은 +5.34%, 원화 환산 주가는
+              +28.52% 움직였습니다."
+            </td>
+          </tr>
+          <tr>
+            <td>기간 칩 <strong>D12</strong></td>
+            <td>
+              <code>role="group" aria-label="기간"</code> + <code>button</code>에
+              <code>aria-pressed</code>. 탭(<code>role="tab"</code>)이 아니다(패널 전환이 아니라
+              같은 화면의 조건을 바꾸는 토글). 라디오로 만들지 않은 이유: 바로 위 카드가 라디오라
+              화살표 규칙이 화면에 둘이 되면 헷갈린다
+            </td>
+            <td>칩마다 Tab 정지, Enter·Space로 선택</td>
+            <td>"기간, 그룹" → "3개월, 전환 버튼, 선택 안 됨" / "1년, 전환 버튼, 선택됨"</td>
+          </tr>
+          <tr>
+            <td>그래프 해석 <strong>D13</strong></td>
+            <td>
+              일반 <code>p</code> 한 문장. 아이콘 <code>aria-hidden</code>, 이름표 뒤 숨긴 ":", 라벨
+              뒤 숨긴 "."(한 문장으로 끊어 읽히게). <code>aria-live</code>를 달지 않는다(종목·기간을
+              바꾼 사람이 이미 결과를 기대하고, 칩 → 해석 → 차트 순서라 다음에 바로 읽힌다). 차트의
+              <code>aria-describedby</code>에 함께 묶을지는 설계에서 정한다
+            </td>
+            <td>–</td>
+            <td>
+              "그래프 해석: 환율이 수익을 키움. 원화 환산 +28.52%가 달러 주가 +22.00%보다 높음".
+              로딩 "그래프 해석: 불러오는 중", 실패 "그래프 해석: 값 없음"
+            </td>
+          </tr>
+          <tr>
+            <td>차트</td>
+            <td>
+              포커스 가능한 래퍼 <code>tabindex="0" role="group"</code>, <code>aria-label</code>,
+              <code>aria-describedby</code>=첫 문장. SVG는 <code>aria-hidden</code>
+            </td>
+            <td>←/→ 하루씩, Home/End 처음·끝, Esc 끝 날짜로</td>
+            <td>"비교 차트, 좌우 화살표로 날짜 이동"</td>
+          </tr>
+          <tr>
+            <td>값 줄</td>
+            <td>
+              보이는 값 줄은 <code>aria-hidden</code>(마우스 이동마다 읽지 않게). 차트 안 숨긴
+              <code>aria-live="polite"</code> 영역이 키보드·터치로 날짜를 옮길 때만 읽는다
+            </td>
+            <td>–</td>
+            <td>
+              "2026-07-28 화요일, 달러 주가 $183.00 지수 122.0, USD/KRW 환율 1,459.00원 지수 105.3,
+              원화 환산 주가 266,997원 지수 128.5"
+            </td>
+          </tr>
+          <tr>
+            <td>표</td>
+            <td>
+              <code>details/summary</code> 안 <code>table</code> + <code>caption</code>, 열 머리
+              <code>th scope="col"</code>, 날짜 <code>th scope="row"</code>. 스크롤 상자는
+              <code>tabindex="0"</code> + <code>aria-labelledby</code>=캡션. +/− 표시는
+              <code>aria-hidden</code>
+            </td>
+            <td>Enter·Space로 펼침, 스크롤 상자는 화살표로 스크롤</td>
+            <td>"날짜별 값 표 보기 (252일), 접힘"</td>
+          </tr>
+          <tr>
+            <td>로딩</td>
+            <td>판 안 상태 영역 <code>role="status"</code>, <code>aria-busy="true"</code></td>
+            <td>–</td>
+            <td>"환율을 불러오는 중…"</td>
+          </tr>
+          <tr>
+            <td>실패</td>
+            <td>상태 영역 <code>role="alert"</code>. 아이콘 <code>aria-hidden</code></td>
+            <td>"다시 시도" Tab 정지</td>
+            <td>"환율을 불러오지 못했습니다. …" → "다시 시도, 버튼"</td>
+          </tr>
+          <tr>
+            <td>데이터 없음</td>
+            <td>상태 영역 <code>role="status"</code></td>
+            <td>–</td>
+            <td>"표시할 환율 데이터가 없습니다. …"</td>
+          </tr>
+          <tr>
+            <td>주석</td>
+            <td><code>dl</code> + <code>dt</code>/<code>dd</code>(이름표 목록)</td>
+            <td>–</td>
+            <td>"주가, 가상 종목(가상 회사명·티커)의 합성 데이터" …</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h3>7. 상호작용 (보이는 것)</h3>
+      <table class="dtable">
+        <thead>
+          <tr>
+            <th>입력</th>
+            <th>보이는 것</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>처음·쉬는 상태</td>
+            <td>HLVR · 1년. 값 줄은 끝 날짜(2026-07-28) 값. 십자선 없음.</td>
+          </tr>
+          <tr>
+            <td>종목 카드</td>
+            <td>
+              클릭·탭·화살표. 선택 테두리·체크가 즉시 옮겨 가고 첫 문장·해석 라벨·차트·값 줄·표가 그
+              종목으로 바뀐다(카드 세 개의 숫자와 머리줄은 그대로: 기간이 같으므로). 값 줄은 끝
+              날짜로 돌아감. 비선택 카드 호버 = 테두리 <code>--muted</code>. 카드
+              <code>touch-action: manipulation</code>.
+            </td>
+          </tr>
+          <tr>
+            <td>기간 칩</td>
+            <td>
+              클릭·탭·Enter·Space. 채움이 즉시 옮겨 가고,
+              <strong>카드 그룹 머리줄 문구와 카드 세 개의 숫자</strong>, 첫 문장, 해석 라벨, 차트,
+              값 줄, 표가 같은 기간으로 바뀐다. 포커스는 누른 칩에 남는다. 비선택 호버 =
+              <code>--skeleton</code> 배경.
+            </td>
+          </tr>
+          <tr>
+            <td>마우스 (차트)</td>
+            <td>움직이면 십자선·점 + 값 줄이 그 날짜로. 차트 밖으로 나가면 끝 날짜로 돌아감.</td>
+          </tr>
+          <tr>
+            <td>키보드 (차트)</td>
+            <td>
+              Tab으로 차트 진입(차트 안쪽 2px 포커스 링, 값 줄은 끝 날짜 그대로) → ←/→ 하루씩,
+              Home/End 처음·끝, 값 줄 갱신 + 숨긴 live 영역 읽음 → Esc는 끝 날짜로 돌림(포커스 링
+              유지), Tab으로 나가면 끝 날짜로.
+            </td>
+          </tr>
+          <tr>
+            <td>터치 (375px)</td>
+            <td>
+              탭·가로 끌기로 날짜 이동, 값 줄 갱신. 덮는 패널이 없어 닫기 버튼이 없다. 차트 밖을
+              탭하면 끝 날짜로 돌아감. 차트 <code>touch-action: pan-y</code>(세로 스크롤 유지).
+              차트에서 시작일·종료일을 끌어 고르는 동작은 없다(D14).
+            </td>
+          </tr>
+          <tr>
+            <td>표 펼치기</td>
+            <td>클릭·Enter·Space. +가 −로 바뀌고 표 상자 펼침.</td>
+          </tr>
+          <tr>
+            <td>포커스 링</td>
+            <td>
+              모든 조작 요소 2px <code>--foreground</code>, 간격 2px. 카드는 카드 둘레(라디오가
+              포커스를 받으면 <code>:has(input:focus-visible)</code>), 칩·차트는 안쪽(−2px).
+            </td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h3>8. 글꼴 메모</h3>
+      <p>
+        <code>globals.css</code>의 시스템 글꼴 스택 그대로다. 방향 B는 30px 문장이 주인공이라 서체
+        영향이 A보다 크다. 웹 글꼴(예: Pretendard 가변 한글 서브셋)을 쓰면 기기마다 같은 자형·숫자
+        폭이 보장된다. 대신 fx-dashboard 실측으로 한글 서브셋 232KB가 모바일 LCP를 2.5초 넘게
+        늘렸고, B에서는 LCP 후보가 바로 이 큰 문장이라 영향이 더 직접적이다. 시스템 글꼴을 유지한다.
+        375 카드의 회사명 줄바꿈(두 줄)은 이 글꼴 기준 실측이다.
+      </p>
+
+      <h3>9. 디자인 스킬 적용·거절</h3>
+      <p>
+        스킬은 참고 자료이고 프로젝트 문서(PRD, conventions, <code>globals.css</code>, 개발자
+        결정)가 우선한다.
+      </p>
+      <table class="dtable">
+        <thead>
+          <tr>
+            <th>스킬</th>
+            <th>적용한 지침 (시안의 어디에)</th>
+            <th>따르지 않은 제안과 이유</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>dataviz</code></td>
+            <td>
+              형태: 단위가 다른 세 값을 시작일 = 100 지수로 맞춘 한 축 선 차트(이중 축 없음). 계열
+              색 라이트·다크를 따로 골라 <code>validate_palette.js --pairs all</code> ALL PASS(1절).
+              표식: 선 2px(결과 계열만 3px로 위계), 끝 표식 8px 이상, 2px 판색 테두리. 범례 항상
+              있음(문장 안 키) + ≤4계열이라 PC는 선 끝 직접 이름표. 글자는 계열 색이 아닌 글자 토큰
+              (해석 라벨 포함). 격자·축은 <code>--line</code>·<code>--muted</code>로 물러서고 100
+              기준선만 잉크. 십자선 + 값 표시 기본 제공, 차트 전체가 히트 영역. 표 보기 제공. 기간
+              필터는 왼쪽 정렬 한 줄, 프리셋 4개(1개월~1년).
+            </td>
+            <td>
+              ① 툴팁을 커서 옆 상자로: 판 위 고정 값 줄로 바꿨다. 선을 가리지 않고, 모바일에서 덮는
+              패널·닫기 버튼(plan 위험)이 필요 없다. ② 모바일 선 끝 이름표: 343px에서 플롯 폭 88px를
+              잃어 생략하고 문장 키 + 값 줄로 대신했다. ③ 상태 색(good/warning…): 상승·하락은 상태가
+              아니라 방향이라 별도 토큰 <code>--rise</code>·<code>--fall</code>. ④ "필터는 차트 카드
+              안이 아니라 범위를 정하는 내용 전체 위 한 줄": 개발자 결정 D12(안 (나))로 기간 칩이
+              차트 판 안, 카드 아래에 있다. 기간이 카드 숫자도 바꾸므로 카드 그룹 머리줄에 "{기간}
+              원화 환산 수익률"을 적어 범위를 알리고, 칩을 머리줄 왼쪽 끝에 두어 읽기 순서를 지킨다.
+              ⑤ "다시 불러올 때 스켈레톤 대신 이전 그림을 흐리게": 이 화면의 로딩은 첫 진입과 다시
+              시도뿐이라(종목·기간 전환은 이미 받은 환율로 즉시 계산) 이전 그림이 없다.
+            </td>
+          </tr>
+          <tr>
+            <td><code>ui-ux-pro-max</code></td>
+            <td>
+              Line chart + 선 모양 구분 + 요약·표 대안. 대비 4.5:1, 터치 44px(카드·칩·버튼), 포커스
+              링 유지, 선택을 색만으로 보이지 않기(테두리 굵기 + 체크, 채움 + 굵기 +
+              <code>aria-pressed</code>). 레이아웃 높이 예약(CLS): 카드 수익률·해석 라벨·값 줄·첫
+              문장 자리를 상태와 상관없이 같은 높이로(27칸 실측). 칩 줄은 343px에서 한 줄에 들어가
+              접기·가로 스크롤이 필요 없다. 펄스는 <code>prefers-reduced-motion</code>에서 멈춤.
+              오류 문구는 원인 + 다음 행동.
+            </td>
+            <td>
+              ① Fira/IBM Plex 글꼴 짝: 외부 리소스·LCP. ② Primary #0080FF: 하락 파랑과 겹침. ③ 확대
+              ·초기화 버튼: 범위 밖. ④ 선 아래 면 채움: 세 선이 100 근처에서 겹쳐 서로 가린다.
+              라디오 카드 전용 지침은 검색 결과가 없어(쿼리 "radio card selection" 0건 적합) 일반
+              접근성 지침으로 판단했다.
+            </td>
+          </tr>
+          <tr>
+            <td><code>frontend-design</code></td>
+            <td>
+              방향 B 확정 때 한 번 적용하고 이번에는 그 방향을 이어 썼다. 대담함은 30px 첫 문장 한
+              곳, 카드·칩·해석 라벨은 조용하게(글자 토큰, 얇은 테두리). 둥글기 위계: 도장 2, 이름표
+              4, 버튼 6, 카드 8, 판 10, 칩 알약.
+            </td>
+            <td>
+              ① 고유한 서체: 시스템 글꼴 고정(LCP, 8절). ② 메타 문자열 가운뎃점(·) 회피: "샘플
+              데이터 · 실제 시세 아님"은 PRD 6장 확정 문구, 카드 머리줄도 같은 형식으로 맞췄다.
+            </td>
+          </tr>
+          <tr>
+            <td><code>web-design-guidelines</code></td>
+            <td>
+              다 그린 뒤 점검. <code>:focus-visible</code> 링(카드·칩·차트·다시 시도·표 펼치기),
+              네이티브 라디오(<code>label</code> 안 <code>input</code>, 카드 전체가 한 누름 영역,
+              화살표 동작 그대로), 회사명·티커 <code>translate="no"</code>(자동 번역이 가상 이름을
+              바꾸지 않게), 카드·칩 <code>-webkit-tap-highlight-color: transparent</code>(누름
+              피드백은 선택 표시가 즉시 맡음), 장식 키·아이콘·체크·+/− <code>aria-hidden</code>, 값
+              줄 <code>aria-live="polite"</code>, 로딩 문구 "…", <code>tabular-nums</code>, 제목
+              <code>text-wrap: balance</code>·본문 <code>pretty</code>, <code>touch-action</code>,
+              <code>color-scheme</code>, 움직임 줄이기, 표 시맨틱, 레이아웃 높이 예약.
+            </td>
+            <td>
+              ① URL 상태 동기화(종목·기간 쿼리): 상태 구조라 설계가 정한다. ② 50행 넘는 표 가상화:
+              기본 접힘(M2) + 360px 스크롤 상자라 시안에서 두지 않음. ③
+              <code>&lt;meta name="theme-color"&gt;</code>: <code>layout.tsx</code> viewport
+              변경이라 설계가 정한다(값은 1절 <code>--background</code>).
+            </td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h2>결정 기록</h2>
+      <table class="dtable">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>질문</th>
+            <th>결정</th>
+            <th>날짜</th>
+            <th>근거</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>S3</td>
+            <td>PC·모바일 배치가 바뀌는 중단점은?</td>
+            <td>
+              <code>lg</code>(64rem = 1024px) 이상이 PC 배치. 그 아래는 375px 배치를 폭에 맞춰 늘림
+            </td>
+            <td>2026-12-05</td>
+            <td>PC 값은 콘텐츠 폭 992px에서만 실측됐다 (design 12절 질문 3)</td>
+          </tr>
+          <tr>
+            <td>M1</td>
+            <td>로딩·실패·데이터 없음에서 "기준일"을 무엇으로 보일까?</td>
+            <td>고정 범위 끝 2026-07-28을 모든 상태에서 표시</td>
+            <td>2026-12-05</td>
+            <td>E2로 범위가 고정이라 값이 바뀌지 않는다. C8 "모든 상태에서 보임"을 만족한다</td>
+          </tr>
+          <tr>
+            <td>M2</td>
+            <td>날짜별 표를 처음부터 펼칠까, 접어 둘까?</td>
+            <td>기본 접기(<code>details</code>). 펼친 모습은 정상 칸에서 직접 열어 본다</td>
+            <td>2026-12-05</td>
+            <td>1년이면 약 250행이다. 첫 문장이 먼저 읽히고, 표는 한 번에 열 수 있다</td>
+          </tr>
+          <tr>
+            <td>M3</td>
+            <td>상승 빨강·하락 파랑 토큰을 F1에서 정할까?</td>
+            <td>
+              F1에서 <code>--rise</code>·<code>--fall</code>을 정하고 변동률 글자에만 쓴다(첫 문장,
+              카드 수익률)
+            </td>
+            <td>2026-12-05</td>
+            <td>F2 분해 숫자도 같은 토큰을 쓴다. 계열 색에서 빨강·파랑을 뺐다</td>
+          </tr>
+          <tr>
+            <td>M4</td>
+            <td>기간 라벨을 "1개월"과 "1M" 중 무엇으로?</td>
+            <td>"1개월 · 3개월 · 6개월 · 1년"</td>
+            <td>2026-12-05</td>
+            <td>한국어 사용자와 스크린리더가 바로 읽는다. 343px에서도 4개가 한 줄에 들어간다</td>
+          </tr>
+          <tr>
+            <td>B1</td>
+            <td>디자인 방향 A와 B 중 무엇으로 갈까?</td>
+            <td>방향 B</td>
+            <td>2026-12-05</td>
+            <td>
+              결론(원화 변동)이 첫 문장에 있어 메시지가 바로 보이고, 고정 값 줄이 모바일 툴팁 닫기
+              문제를 구조적으로 없앤다. 구현 줄 수는 비슷하다
+            </td>
+          </tr>
+          <tr>
+            <td>B2</td>
+            <td>기존 토큰 값(바탕·글자·회색·선·스켈레톤) 변경까지 받을까?</td>
+            <td>변경까지 받는다. <code>--surface</code>를 더한다</td>
+            <td>2026-12-05</td>
+            <td>
+              흰 판이 종이색 바탕 위에 떠야 "근거 판" 위계가 선다. 기존 화면은 제목·설명 두 줄뿐이라
+              영향이 작다
+            </td>
+          </tr>
+          <tr>
+            <td>D11</td>
+            <td>종목 이름을 "샘플 A·B·C"로 둘까, 실제처럼 보이는 가상 이름으로 할까?</td>
+            <td>
+              Halvorsen Robotics(HLVR), Brightmoor Foods(BRMF), Corvane Logistics(CRVN). 기본 HLVR.
+              시나리오 문구는 화면에서 뺀다
+            </td>
+            <td>2026-12-05</td>
+            <td>
+              plan D11. 실제 종목명 금지는 유지(PRD 6장). 샘플 표시는 도장과 주석이 맡는다. 2차 비교
+              시안의 N1에 해당
+            </td>
+          </tr>
+          <tr>
+            <td>D12</td>
+            <td>종목·기간 선택 UI를 무엇으로?</td>
+            <td>
+              종목은 라디오 카드(회사명·티커·선택 기간 원화 환산 수익률), 기간은 차트 판 머리줄
+              칩(안 (나)). 카드 머리줄은 기간을 따른다. 읽기·포커스 순서 = 보이는 순서
+            </td>
+            <td>2026-12-05</td>
+            <td>
+              plan D12. 카드가 세 종목의 결과를 고르기 전에 비교해 보이고, 칩은 차트에 붙어 "이
+              그래프의 범위"로 읽힌다. 2차 비교 시안의 N3에 해당
+            </td>
+          </tr>
+          <tr>
+            <td>D13</td>
+            <td>차트 위에 "그래프 해석" 라벨을 둘까?</td>
+            <td>둔다. 세 변동률만 쓰는 6규칙(4절), ε 0.5%, 근거 문구 포함</td>
+            <td>2026-12-05</td>
+            <td>
+              plan D13. 시나리오 문구를 뺀 자리를 데이터에서 나온 해석이 대신한다. %p 분해는 F2. PRD
+              v0.4 개정에 포함
+            </td>
+          </tr>
+          <tr>
+            <td>D14</td>
+            <td>차트에서 시작일·종료일을 직접 고르게 할까?</td>
+            <td>MVP에서 뺀다(후속 이슈 #3)</td>
+            <td>2026-12-05</td>
+            <td>plan D14. 이 시안에는 그런 조작이 없다. 끌기는 날짜 값 보기(값 줄)만 한다</td>
+          </tr>
+          <tr>
+            <td>M5</td>
+            <td>환율을 받기 전(로딩)에 카드를 고를 수 있게 할까?</td>
+            <td>
+              고를 수 있다. 선택 표시는 즉시 바뀌고 수익률 자리는 막대로 남는다. 실패·데이터
+              없음에서도 고를 수 있다
+            </td>
+            <td>2026-12-05 (시안 제안)</td>
+            <td>
+              주가는 로컬 샘플이고 환율은 종목과 무관하게 한 번 받는다. 막으면
+              <code>disabled</code> 라디오가 Tab 순서에서 빠져 스크린리더가 그룹을 못 찾는다
+            </td>
+          </tr>
+          <tr>
+            <td>M6</td>
+            <td>실패·데이터 없음에서 카드 수익률·해석 라벨을 숨길까, "–"로 둘까?</td>
+            <td>"–" + 숨긴 "값 없음". 이름표 "그래프 해석"은 남긴다</td>
+            <td>2026-12-05 (시안 제안)</td>
+            <td>
+              첫 문장이 이미 "–"라 규칙이 하나다. 숨기면 모바일 머리줄 높이가 달라지거나 빈 자리가
+              생긴다
+            </td>
+          </tr>
+          <tr>
+            <td>M7</td>
+            <td>판 머리줄에서 칩을 오른쪽(비교 시안 안 (나))에 둘까, 왼쪽에 둘까?</td>
+            <td>왼쪽. 해석은 오른쪽. 모바일은 칩 줄 다음 해석</td>
+            <td>2026-12-05 (시안 제안)</td>
+            <td>
+              D12 "읽기·포커스 순서 = 보이는 순서"를 PC·모바일 같은 DOM 하나로 지킨다(칩 → 해석 →
+              차트). 오른쪽에 두면 PC는 해석 → 칩, 모바일은 칩 → 해석이라 한쪽이 어긋난다. dataviz
+              "필터는 왼쪽 정렬"과도 맞는다
+            </td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h3>가상 종목 티커 확인 메모 (D11)</h3>
+      <table class="dtable">
+        <thead>
+          <tr>
+            <th>회사명 (가상)</th>
+            <th>티커 (가상)</th>
+            <th>D2 시나리오 (화면에는 안 보임, 해석 라벨로 드러남)</th>
+            <th>확인 결과</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Halvorsen Robotics</td>
+            <td>HLVR</td>
+            <td>꾸준한 상승</td>
+            <td>
+              Symbol·CQS·Nasdaq 열에 <code>HLVR</code> 일치·접두 0건. Security Name "Halvor" 0건
+            </td>
+          </tr>
+          <tr>
+            <td>Brightmoor Foods</td>
+            <td>BRMF</td>
+            <td>주가 하락 + 환율이 손실 일부 방어</td>
+            <td><code>BRMF</code> 일치·접두 0건. "Brightmo" 0건</td>
+          </tr>
+          <tr>
+            <td>Corvane Logistics</td>
+            <td>CRVN</td>
+            <td>주가 횡보 + 원화 수익 대부분이 환율에서</td>
+            <td><code>CRVN</code> 일치·접두 0건. "Corvan" 0건</td>
+          </tr>
+        </tbody>
+      </table>
+      <p>
+        출처: Nasdaq Trader <code>nasdaqtraded.txt</code>(미국 상장 13,309행, 2026-12-05 받음). 업종
+        단어(Robotics 31건, Foods 20건, Logistics 13건)는 일반 명사라 겹쳐도 핵심 단어가 아니다.
+        탈락 후보: Tessaro(<code>TSRO</code>는 인수된 바이오 기업 TESARO의 옛 티커),
+        <code>KSTR</code>(상장 ETF 티커), 단일 문자(A·C는 NYSE 실제 티커). 비상장 기업·해외 상장은
+        확인하지 못했다(잘 알려진 브랜드와 닮지 않은 성씨·지명 + 업종 조합으로만 걸렀다).
+      </p>
+
+      <h3>검토한 대안</h3>
+      <p>
+        <strong>방향 A (보수안).</strong> 기존 <code>globals.css</code> 토큰 값을 그대로 두고 흰
+        바탕 위에 컨트롤(알약 모양 세그먼트 버튼) → 캡션 → 범례(이름 + 변동률) → 세 선이 같은 2px인
+        차트 → 16px 요약 문장 → 표 → 문단형 주석 순으로 쌓았다. 값은 커서를 따라다니는 툴팁 상자로
+        보이고, 모바일은 차트 위를 덮는 고정 패널과 44px 닫기 버튼을 썼다. 고르지 않은 이유: 결론인
+        원화 변동이 차트 아래 작은 문장에 있어 첫 화면에서 메시지가 약하고, 모바일 툴팁이 차트를
+        가리며 닫기 동작이 더 필요하다. A의 문구·상태별 표시·접근성 역할은 B에 그대로 옮겼다.
+      </p>
+      <p>
+        <strong>종목 선택: 드롭다운(<code>select</code>).</strong> 네이티브 <code>select</code>
+        하나로 세 종목을 고른다. 구현이 가장 싸고 모바일에서 OS 선택기가 뜬다. 고르지 않은 이유:
+        종목이 셋뿐이라 숨길 이유가 없고, 고르기 전에는 다른 두 종목의 결과를 볼 수 없다. 카드는 세
+        종목의 같은 기간 원화 환산 수익률을 나란히 보여 줘 "어느 종목을 볼지"가 곧 비교가 된다.
+      </p>
+      <p>
+        <strong>종목 선택: 문장 속 메뉴.</strong> 첫 문장 안의 종목 이름을 누르면 메뉴가 열리는
+        방식("[HLVR ▾]은 1년간 …"). 문장이 주인공인 방향 B와 잘 어울린다. 고르지 않은 이유: 문장 안
+        버튼은 조작할 수 있다는 것이 잘 보이지 않고, 메뉴(<code>role="menu"</code> 또는 listbox)의
+        열기·닫기·포커스 관리가 더 든다. 30px 문장 안에서 누름 영역이 바뀌면 줄바꿈이 흔들린다.
+        드롭다운과 같이 다른 종목의 결과가 숨는다.
+      </p>
+      <p>
+        <strong>기간 선택: 카드 위 세그먼트 컨트롤 (안 (가)).</strong> 제목 아래 "기간" 라벨 + 회색
+        틀 안 알약 버튼 4개를 카드보다 먼저 둔다. 선택 상태가 가장 뚜렷하고 "기간이 카드 숫자를
+        정한다"는 순서가 위치로 보인다. 고르지 않은 이유: 모바일에서 라벨 줄 때문에 세로가 가장
+        길고(차트 시작이 가장 늦음), 차트에서 멀어 "그래프의 범위"라는 느낌이 약하다.
+      </p>
+      <p>
+        <strong>기간 선택: 카드 그룹 머리줄 오른쪽 세그먼트 (안 (다)).</strong> "종목 · 1년 원화
+        환산 수익률" 머리줄 오른쪽에 같은 세그먼트를 붙인다. 모바일이 (가)보다 한 줄 짧고 기간과
+        카드 숫자의 관계가 한 덩어리로 보인다(비교 시안의 추천안이었다). 고르지 않은 이유: 개발자가
+        칩이 차트에 붙는 (나)를 골랐다. 차트를 보다가 범위를 바꾸는 손이 차트 바로 위에 있고, 머리줄
+        문구가 기간을 따라 바뀌어 카드와의 관계도 글자로 남는다.
+      </p>
+      <p>
+        <strong>기간 선택: 차트에서 직접 고르기.</strong> 차트 위를 끌어 시작일·종료일을 정하거나 두
+        손잡이로 범위를 좁히는 방식. 고르지 않은 이유: 끌기가 이미 "날짜 값 보기(값 줄)"에 쓰여 같은
+        몸짓이 두 뜻이 되고, 키보드·스크린리더 대안(두 날짜 입력)과 임의 범위의 해석 라벨·요약 문장
+        검증이 더 필요하다. MVP는 프리셋 4개로 충분하다. 후속 이슈 #3으로 둔다(D14). 설계는 기간 창
+        계산을 임의 시작·종료로 넓힐 수 있게 둔다.
+      </p>
+
+      <h2>남은 질문</h2>
+      <p>
+        없음. M5~M8은 2026-12-05 개발자가 승인했다(plan D15). 설계 승인 때 배치 전환 중단점을
+        정했다(design 12절 질문 3): 콘텐츠가 <code>lg</code>(64rem = 1024px) 이상이면 이 시안의 PC
+        배치, 그 아래는 375px 배치를 폭에 맞춰 늘린다.
+      </p>
+    </div>
+    <script>
+      // ---------- 시안용 데이터 (구현 코드 아님) ----------
+      const START = "2025-07-28";
+      const END = "2026-07-28";
+      const NYSE_HOLIDAYS = new Set([
+        "2025-09-01",
+        "2025-11-27",
+        "2025-12-25",
+        "2026-01-01",
+        "2026-01-19",
+        "2026-02-16",
+        "2026-04-03",
+        "2026-05-25",
+        "2026-06-19",
+        "2026-07-03",
+      ]);
+      const ECB_HOLIDAYS = new Set([
+        "2025-12-25",
+        "2025-12-26",
+        "2026-01-01",
+        "2026-04-03",
+        "2026-04-06",
+        "2026-05-01",
+      ]);
+      const addDays = (s, n) => {
+        const d = new Date(s + "T00:00:00Z");
+        d.setUTCDate(d.getUTCDate() + n);
+        return d.toISOString().slice(0, 10);
+      };
+      const dow = (s) => new Date(s + "T00:00:00Z").getUTCDay();
+      const businessDays = (skip) => {
+        const out = [];
+        for (let d = START; d <= END; d = addDays(d, 1)) {
+          const w = dow(d);
+          if (w > 0 && w < 6 && !skip.has(d)) out.push(d);
+        }
+        return out;
+      };
+      const TRADING = businessDays(NYSE_HOLIDAYS);
+      const ECB_DAYS = businessDays(ECB_HOLIDAYS);
+
+      function rng(seed) {
+        return () => {
+          seed = (seed + 0x6d2b79f5) | 0;
+          let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+          t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+      }
+      function gauss(r) {
+        let u = 0;
+        while (!u) u = r();
+        return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * r());
+      }
+      // 앵커 사이를 브라운 다리로 잇는다. 앵커 값은 정확히 지켜진다.
+      function bridge(dates, anchors, sigma, seed) {
+        const r = rng(seed);
+        const out = new Map();
+        for (let a = 0; a < anchors.length - 1; a++) {
+          const [d0, v0] = anchors[a];
+          const [d1, v1] = anchors[a + 1];
+          const i0 = dates.indexOf(d0);
+          const n = dates.indexOf(d1) - i0;
+          const w = [0];
+          for (let k = 1; k <= n; k++) w.push(w[k - 1] + gauss(r) * sigma);
+          for (let k = 0; k <= n; k++) {
+            const t = k / n;
+            const v = v0 * Math.exp(t * Math.log(v1 / v0) + w[k] - t * w[n]);
+            out.set(dates[i0 + k], Math.round(v * 100) / 100);
+          }
+        }
+        return out;
+      }
+      // 환율: 시안용 경로. 기간 시작·끝 값만 ECB 실측 변동률에 맞춤 (−5.01 / −1.18 / +2.14 / +5.34%)
+      const FX = bridge(
+        ECB_DAYS,
+        [
+          ["2025-07-28", 1385.0],
+          ["2025-10-01", 1405.0],
+          ["2025-11-20", 1468.0],
+          ["2025-12-24", 1448.24],
+          ["2026-01-28", 1428.4],
+          ["2026-03-05", 1462.0],
+          ["2026-04-28", 1476.4],
+          ["2026-06-01", 1505.0],
+          ["2026-06-26", 1536.0],
+          ["2026-07-28", 1459.0],
+        ],
+        0.0035,
+        7,
+      );
+      // 가상 종목 (D11). 기간 시작 값은 비교 시안 결과표의 달러 주가 변동률에 정확히 맞춘 앵커다.
+      // 1개월 시작 2026-06-26, 3개월 2026-04-28, 6개월 2026-01-28, 1년 2025-07-28 (E3: 그날 또는 직전 거래일)
+      const SYMBOLS = {
+        HLVR: {
+          name: "Halvorsen Robotics",
+          tk: "HLVR",
+          prices: bridge(
+            TRADING,
+            [
+              ["2025-07-28", 150],
+              ["2026-01-28", 165.61], // 6개월 +10.50%
+              ["2026-04-28", 173.95], // 3개월 +5.20%
+              ["2026-06-26", 179.76], // 1개월 +1.80%
+              ["2026-07-28", 183], // 1년 +22.00%
+            ],
+            0.008,
+            11,
+          ),
+        },
+        BRMF: {
+          name: "Brightmoor Foods",
+          tk: "BRMF",
+          prices: bridge(
+            TRADING,
+            [
+              ["2025-07-28", 210],
+              ["2025-11-03", 222],
+              ["2026-01-28", 199.57], // 6개월 −7.40%
+              ["2026-04-28", 191.7], // 3개월 −3.60%
+              ["2026-06-26", 187.23], // 1개월 −1.30%
+              ["2026-07-28", 184.8], // 1년 −12.00%
+            ],
+            0.011,
+            23,
+          ),
+        },
+        CRVN: {
+          name: "Corvane Logistics",
+          tk: "CRVN",
+          prices: bridge(
+            TRADING,
+            [
+              ["2025-07-28", 95],
+              ["2025-10-15", 98],
+              ["2026-01-28", 96.34], // 6개월 −0.60%
+              ["2026-03-10", 93.2],
+              ["2026-04-28", 94.91], // 3개월 +0.90%
+              ["2026-06-26", 96.14], // 1개월 −0.40%
+              ["2026-07-28", 95.76], // 1년 +0.80%
+            ],
+            0.007,
+            37,
+          ),
+        },
+      };
+      const PERIODS = {
+        "1m": { months: 1, label: "1개월" },
+        "3m": { months: 3, label: "3개월" },
+        "6m": { months: 6, label: "6개월" },
+        "1y": { months: 12, label: "1년" },
+      };
+      function monthsBack(s, m) {
+        let [y, mo, d] = s.split("-").map(Number);
+        mo -= m;
+        while (mo < 1) {
+          mo += 12;
+          y -= 1;
+        }
+        const last = new Date(Date.UTC(y, mo, 0)).getUTCDate();
+        return `${y}-${String(mo).padStart(2, "0")}-${String(Math.min(d, last)).padStart(2, "0")}`;
+      }
+      function rateOn(date) {
+        // PRD Q2: 그날이나 그 이전의 가장 최근 환율
+        let found = null;
+        for (const d of ECB_DAYS) {
+          if (d > date) break;
+          found = d;
+        }
+        return { date: found, rate: FX.get(found) };
+      }
+      function buildView(symKey, periodKey) {
+        const target = monthsBack(END, PERIODS[periodKey].months);
+        const start = TRADING.filter((d) => d <= target).at(-1); // E3
+        const prices = SYMBOLS[symKey].prices;
+        const rows = TRADING.filter((d) => d >= start).map((date) => {
+          const price = prices.get(date);
+          const fx = rateOn(date);
+          return { date, price, rate: fx.rate, rateDate: fx.date, krw: price * fx.rate };
+        });
+        const b = rows[0];
+        for (const r of rows) {
+          r.iPrice = (r.price / b.price) * 100;
+          r.iRate = (r.rate / b.rate) * 100;
+          r.iKrw = (r.krw / b.krw) * 100;
+        }
+        const e = rows.at(-1);
+        return {
+          rows,
+          start,
+          change: {
+            price: e.price / b.price - 1,
+            rate: e.rate / b.rate - 1,
+            krw: e.krw / b.krw - 1,
+          },
+        };
+      }
+
+      // ---------- 포맷 (NUM-2: Intl ko-KR) ----------
+      const pctF = new Intl.NumberFormat("ko-KR", {
+        style: "percent",
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+        signDisplay: "exceptZero",
+      });
+      const usdF = new Intl.NumberFormat("ko-KR", {
+        style: "currency",
+        currency: "USD",
+        currencyDisplay: "narrowSymbol",
+      });
+      const rateF = new Intl.NumberFormat("ko-KR", {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      });
+      const krwF = new Intl.NumberFormat("ko-KR", { maximumFractionDigits: 0 });
+      const idxF = new Intl.NumberFormat("ko-KR", {
+        minimumFractionDigits: 1,
+        maximumFractionDigits: 1,
+      });
+      const WD = ["일", "월", "화", "수", "목", "금", "토"];
+      const fmtPct = (r) => pctF.format(Math.round(r * 10000) / 10000);
+      const dirOf = (r) => (Math.round(r * 10000) === 0 ? "flat" : r > 0 ? "up" : "down"); // NUM-5
+
+      // ---------- 그래프 해석 라벨 (D13). 입력은 세 변동률뿐, 계산 값으로 비교(NUM-1) ----------
+      const EPS = 0.005; // 0.5%
+      function classify({ price: s, rate: r, krw: k }) {
+        const S = fmtPct(s);
+        const R = fmtPct(r);
+        const K = fmtPct(k);
+        if (Math.abs(r) < EPS)
+          return { n: "1", label: "환율 영향 작음", why: "환율 변동이 ±0.5% 안" };
+        if (Math.abs(s) < EPS)
+          return k >= 0
+            ? {
+                n: "2a",
+                label: "원화 수익 대부분이 환율에서",
+                why: `달러 주가 ${S}는 거의 그대로, 환율 ${R}`,
+              }
+            : {
+                n: "2b",
+                label: "원화 손실 대부분이 환율에서",
+                why: `달러 주가 ${S}는 거의 그대로, 환율 ${R}`,
+              };
+        if (s > 0 && r > 0)
+          return r >= s
+            ? {
+                n: "3a",
+                label: "원화 수익 대부분이 환율에서",
+                why: `환율 ${R}가 달러 주가 ${S}보다 크게 움직임`,
+              }
+            : {
+                n: "3b",
+                label: "환율이 수익을 키움",
+                why: `원화 환산 ${K}가 달러 주가 ${S}보다 높음`,
+              };
+        if (s > 0)
+          return k > 0
+            ? {
+                n: "4a",
+                label: "환율이 수익을 깎음",
+                why: `원화 환산 ${K}가 달러 주가 ${S}보다 낮음`,
+              }
+            : {
+                n: "4b",
+                label: "환율이 수익을 손실로 바꿈",
+                why: `달러 주가는 ${S}, 원화 환산은 ${K}`,
+              };
+        if (r > 0)
+          return k < 0
+            ? {
+                n: "5a",
+                label: "환율이 손실을 줄임",
+                why: `원화 환산 ${K}가 달러 주가 ${S}보다 덜 내림`,
+              }
+            : {
+                n: "5b",
+                label: "환율이 손실을 수익으로 바꿈",
+                why: `달러 주가는 ${S}, 원화 환산은 ${K}`,
+              };
+        return {
+          n: "6",
+          label: "환율이 손실을 키움",
+          why: `원화 환산 ${K}가 달러 주가 ${S}보다 더 내림`,
+        };
+      }
+
+      // ---------- 방향 B 화면 ----------
+      const SERIES = [
+        {
+          key: "price",
+          name: "달러 주가",
+          short: "달러 주가",
+          idx: "iPrice",
+          color: "var(--series-price)",
+          w: 2,
+          dash: null,
+          shape: "circle",
+          subj: "달러 주가는",
+        },
+        {
+          key: "rate",
+          name: "USD/KRW 환율",
+          short: "환율",
+          idx: "iRate",
+          color: "var(--series-rate)",
+          w: 2,
+          dash: "6 4",
+          shape: "square",
+          subj: "환율은",
+        },
+        {
+          key: "krw",
+          name: "원화 환산 주가",
+          short: "원화 환산",
+          idx: "iKrw",
+          color: "var(--series-krw)",
+          w: 3,
+          dash: null,
+          shape: "diamond",
+          subj: "원화 환산 주가는",
+        },
+      ];
+      const fmtVal = (key, r) =>
+        key === "price"
+          ? usdF.format(r.price)
+          : key === "rate"
+            ? `${rateF.format(r.rate)}원`
+            : `${krwF.format(r.krw)}원`;
+      function marker(shape, x, y, fill, ring) {
+        const st = `fill="${fill}" stroke="${ring}" stroke-width="2"`;
+        if (shape === "circle") return `<circle cx="${x}" cy="${y}" r="4" ${st}/>`;
+        if (shape === "square")
+          return `<rect x="${x - 4}" y="${y - 4}" width="8" height="8" ${st}/>`;
+        return `<path d="M${x} ${y - 5}L${x + 5} ${y}L${x} ${y + 5}L${x - 5} ${y}Z" ${st}/>`;
+      }
+      function key(s, ring = "var(--background)") {
+        return `<svg class="key" width="28" height="14" aria-hidden="true"><line x1="1" y1="7" x2="27" y2="7" stroke="${s.color}" stroke-width="${s.w}" stroke-linecap="round" ${s.dash ? `stroke-dasharray="${s.dash}"` : ""}/>${marker(s.shape, 14, 7, s.color, ring)}</svg>`;
+      }
+
+      let uid = 0;
+      const views = new Map();
+
+      function readoutHTML(st, i) {
+        const r = st.view.rows[i];
+        const cells = SERIES.map(
+          (s) =>
+            `<div class="ro-cell">${key(s, "var(--surface)")}<span class="ro-name">${s.name}</span><span class="ro-val">${fmtVal(s.key, r)}</span><span class="ro-idx">지수 ${idxF.format(r[s.idx])}</span></div>`,
+        ).join("");
+        const note = r.rateDate !== r.date ? `환율은 ${r.rateDate} 값 (그날 환율 없음)` : "";
+        return `<p class="ro-date">${r.date} (${WD[dow(r.date)]})</p>${cells}<p class="ro-note">${note}</p>`;
+      }
+
+      const ICON_ERR = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="7" x2="12" y2="13"/><line x1="12" y1="17" x2="12" y2="17"/></svg>`;
+      const ICON_EMPTY = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="8" y1="12" x2="16" y2="12"/></svg>`;
+
+      const CHECK = `<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3.2 3L13 4.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+      const LENS = `<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M1.5 11.5l3-3.5 2.5 2 4.5-6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+      const LOADING_SR = `<span class="sr-only">불러오는 중</span>`;
+      const NONE = `<span aria-hidden="true">–</span><span class="sr-only">값 없음</span>`;
+
+      // 변동률 하나: 방향 글자색 + ▲/▼(aria-hidden) + 부호 있는 숫자 (UI-3, UI-5, NUM-5)
+      function pctHTML(r, tag = "b", cls = "") {
+        const d = dirOf(r);
+        const arrow = d === "up" ? "▲" : d === "down" ? "▼" : "";
+        return `<${tag} class="${cls} ${d}">${arrow ? `<span class="arrow" aria-hidden="true">${arrow}</span>` : ""}${fmtPct(r)}</${tag}>`;
+      }
+
+      function frameHTML(c) {
+        const id = `b${++uid}`;
+        const isM = c.width === 375;
+        const sym = SYMBOLS[c.sym];
+        const view = buildView(c.sym, c.period);
+        const per = PERIODS[c.period];
+        const ok = c.state === "ok";
+
+        // 종목 카드 (D12): 회사명 · 티커 · 선택 기간 원화 환산 수익률
+        const cards = Object.keys(SYMBOLS)
+          .map((k) => {
+            const s = SYMBOLS[k];
+            let rv;
+            if (c.state === "loading")
+              rv = `<span class="rv"><span class="sk-rv" aria-hidden="true"></span>${LOADING_SR}</span>`;
+            else if (!ok) rv = `<span class="rv flat">${NONE}</span>`;
+            else rv = pctHTML(buildView(k, c.period).change.krw, "span", "rv");
+            return `<label class="card${c.focus === "card" && k === c.sym ? " is-focus" : ""}">
+                <input type="radio" name="${id}-sym" value="${k}"${k === c.sym ? " checked" : ""} />
+                <span class="nm" translate="no">${s.name}</span>
+                <span class="tk"><span translate="no">${s.tk}</span><span class="ck">${CHECK}</span></span>
+                ${rv}
+              </label>`;
+          })
+          .join("");
+
+        const change = (k) => {
+          if (c.state === "loading")
+            return `<b><span class="sk-num" aria-hidden="true"></span>${LOADING_SR}</b>`;
+          if (!ok) return `<b class="flat">${NONE}</b>`;
+          return pctHTML(view.change[k]);
+        };
+        const items = SERIES.map(
+          (s, i) =>
+            `<span class="item">${key(s)}${s.subj} ${change(s.key)}${i < 2 ? "," : ""}</span>`,
+        ).join(" ");
+        const lede = `<p class="lede" id="${id}-sum">${per.label}간<span class="span"> (${view.start} ~ ${END})</span> ${items} 움직였습니다.</p>`;
+
+        // 기간 칩 (D12 안 (나))
+        const chips = Object.keys(PERIODS)
+          .map(
+            (k) =>
+              `<button type="button" data-p="${k}" aria-pressed="${k === c.period}"${c.focus === "period" && k === "3m" ? ' class="is-focus"' : ""}><span>${PERIODS[k].label}</span></button>`,
+          )
+          .join("");
+
+        // 그래프 해석 (D13)
+        const tag = `<span class="ins-tag">${LENS}그래프 해석<span class="sr-only">:</span></span>`;
+        let insight;
+        if (ok) {
+          const ins = classify(view.change);
+          insight = `${tag} <span class="ins-label">${ins.label}<span class="sr-only">.</span></span> <span class="ins-why">${ins.why}</span>`;
+        } else if (c.state === "loading") {
+          insight = `${tag} <span class="sk-ins" style="width:${isM ? 150 : 132}px" aria-hidden="true"></span><span class="sk-ins" style="width:${isM ? 260 : 240}px" aria-hidden="true"></span>${LOADING_SR}`;
+        } else {
+          insight = `${tag} <span class="ins-label flat">${NONE}</span>`;
+        }
+
+        let board;
+        if (ok) {
+          board = `<div class="readout" aria-hidden="true"></div>
+            <div class="chart ${c.focus === "chart" ? "is-focus" : ""}" tabindex="0" role="group" aria-label="비교 차트, 좌우 화살표로 날짜 이동" aria-describedby="${id}-sum" data-view="${id}">
+              <svg width="100%" height="100%" aria-hidden="true"></svg>
+              <div class="sr-only" aria-live="polite"></div>
+            </div>`;
+        } else if (c.state === "loading") {
+          board = `<div role="status" aria-busy="true">
+              <div class="sk-readout" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+              <div class="sk-chart">환율을 불러오는 중…</div>
+            </div>`;
+        } else if (c.state === "error") {
+          board = `<div class="state" role="alert">
+            <p class="state-title">${ICON_ERR}환율을 불러오지 못했습니다</p>
+            <p class="state-body">환율 서버에 연결하지 못했거나 응답이 올바르지 않습니다. 잠시 뒤 다시 시도하세요.</p>
+            <button type="button" class="retry ${c.focus === "retry" ? "is-focus" : ""}">다시 시도</button>
+          </div>`;
+        } else {
+          board = `<div class="state" role="status">
+            <p class="state-title">${ICON_EMPTY}표시할 환율 데이터가 없습니다</p>
+            <p class="state-body">응답은 받았지만 2025-07-28 ~ 2026-07-28 범위에 맞출 환율이 없어 차트와 표를 그릴 수 없습니다.</p>
+          </div>`;
+        }
+        let table = "";
+        if (ok) {
+          const rows = view.rows
+            .map((r) => {
+              const carry =
+                r.rateDate !== r.date
+                  ? `<span class="carry">${r.rateDate.slice(5)} 환율</span>`
+                  : "";
+              return `<tr><th scope="row">${r.date}</th><td>${usdF.format(r.price)}</td><td>${rateF.format(r.rate)}${carry}</td><td>${krwF.format(r.krw)}</td></tr>`;
+            })
+            .join("");
+          table = `<details class="table-wrap">
+            <summary><span class="pm" aria-hidden="true"><svg width="10" height="10" viewBox="0 0 10 10"><path d="M1 5h8" stroke="currentColor" stroke-width="1.5"/><path class="pm-v" d="M5 1v8" stroke="currentColor" stroke-width="1.5"/></svg></span>날짜별 값 표 보기 (${view.rows.length}일)</summary>
+            <div class="table-scroll" tabindex="0" aria-labelledby="${id}-cap">
+              <table class="data-table">
+                <caption id="${id}-cap">${sym.name} (${sym.tk}) · ${per.label} 날짜별 값</caption>
+                <thead><tr><th scope="col">날짜</th><th scope="col">달러 주가</th><th scope="col">환율(원/달러)</th><th scope="col">원화 환산 주가(원)</th></tr></thead>
+                <tbody>${rows}</tbody>
+              </table>
+            </div>
+          </details>`;
+        }
+        views.set(id, { view, isM, tip: c.tip, period: c.period });
+        return `<div class="frame theme-${c.theme} ${isM ? "w375" : ""}">
+          <main class="page">
+            <h1 class="page-title">FX Stock Chart</h1>
+            <p class="page-desc">환율을 함께 보는 해외주식 원화 수익률 차트</p>
+            <section class="f1" aria-labelledby="${id}-h">
+              <div class="f1-head">
+                <h2 class="f1-title" id="${id}-h">주가·환율·원화 환산 비교</h2>
+                <p class="sample-tag">샘플 데이터 · 실제 시세 아님</p>
+              </div>
+              <div class="pick" role="radiogroup" aria-labelledby="${id}-cl">
+                <span class="pick-label" id="${id}-cl">종목 · ${per.label} 원화 환산 수익률</span>
+                <div class="cards">${cards}</div>
+              </div>
+              ${lede}
+              <div class="board">
+                <div class="board-head">
+                  <div class="chips" role="group" aria-label="기간">${chips}</div>
+                  <p class="insight" id="${id}-ins">${insight}</p>
+                </div>
+                ${board}
+              </div>
+              ${table}
+              <dl class="notes">
+                <div><dt>주가</dt><dd>가상 종목(가상 회사명·티커)의 합성 데이터</dd></div>
+                <div><dt>환율</dt><dd><strong>ECB 기준환율, Frankfurter 경유</strong> · <span class="nowrap">기준일 <strong class="num">2026-07-28</strong></span></dd></div>
+                <div><dt>계산</dt><dd>지수·변동률·그래프 해석은 이 서비스가 계산함</dd></div>
+                <div><dt>시각 차이</dt><dd>환율은 유럽 시간 오후 4시 무렵 고시값, 주가는 미국 동부 시간 오후 4시 종가라 같은 날짜라도 약 6시간 차이가 있습니다. 주가 날짜마다 그날이나 그 이전의 가장 최근 환율을 씁니다.</dd></div>
+              </dl>
+            </section>
+          </main>
+        </div>`;
+      }
+
+      // ---------- 차트 ----------
+      function niceStep(span) {
+        for (const s of [1, 2, 5, 10, 20, 50]) if (span / s <= 6) return s; // 2.5는 '112.5'가 모바일 왼쪽 여백 36px를 넘어 뺐다
+        return 100;
+      }
+      function drawChart(el) {
+        const st = views.get(el.dataset.view);
+        const { rows } = st.view;
+        const M = st.isM ? { t: 24, r: 16, b: 28, l: 36 } : { t: 24, r: 88, b: 28, l: 40 };
+        const svg = el.querySelector("svg");
+        const W = el.clientWidth;
+        const H = el.clientHeight;
+        const vals = rows.flatMap((r) => [r.iPrice, r.iRate, r.iKrw]).concat(100);
+        let lo = Math.min(...vals);
+        let hi = Math.max(...vals);
+        const step = niceStep(hi - lo);
+        lo = Math.floor(lo / step) * step;
+        hi = Math.ceil(hi / step) * step;
+        if (lo === Math.min(...vals)) lo -= step;
+        const n = rows.length;
+        const x = (i) => M.l + (i / (n - 1)) * (W - M.l - M.r);
+        const y = (v) => M.t + ((hi - v) / (hi - lo)) * (H - M.t - M.b);
+        let g = "";
+        for (let v = lo; v <= hi + 1e-9; v += step) {
+          const base = Math.abs(v - 100) < 1e-9;
+          if (!base)
+            g += `<line x1="${M.l}" x2="${W - M.r}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)" stroke-width="1"/>`;
+          g += `<text x="${M.l - 6}" y="${y(v) + 4}" text-anchor="end" ${base ? 'style="font-weight:700;fill:var(--foreground)"' : ""}>${v}</text>`;
+        }
+        g += `<line x1="${M.l}" x2="${W - M.r}" y1="${y(100)}" y2="${y(100)}" stroke="var(--foreground)" stroke-width="1.5"/>`;
+        // X 눈금: 1개월은 매주 월요일, 그 외 매월
+        const short = n < 30;
+        const ticks = [];
+        rows.forEach((r, i) => {
+          if (
+            short ? dow(r.date) === 1 : i > 0 && r.date.slice(5, 7) !== rows[i - 1].date.slice(5, 7)
+          )
+            ticks.push(i);
+        });
+        const every = st.isM ? (n > 200 ? 3 : n > 100 ? 2 : short ? 2 : 1) : 1;
+        ticks
+          .filter((_, k) => k % every === 0)
+          .forEach((i) => {
+            const d = rows[i].date;
+            const label = short
+              ? `${+d.slice(5, 7)}/${+d.slice(8)}`
+              : `${d.slice(2, 4)}.${d.slice(5, 7)}`;
+            g += `<text x="${x(i)}" y="${H - 8}" text-anchor="middle">${label}</text>`;
+          });
+        let lines = "";
+        const order = [SERIES[1], SERIES[0], SERIES[2]]; // 원화 환산을 맨 위에
+        for (const s of order) {
+          const d = rows
+            .map((r, i) => `${i ? "L" : "M"}${x(i).toFixed(1)} ${y(r[s.idx]).toFixed(1)}`)
+            .join("");
+          lines += `<path d="${d}" fill="none" stroke="${s.color}" stroke-width="${s.w}" stroke-linejoin="round" stroke-linecap="round" ${s.dash ? `stroke-dasharray="${s.dash}"` : ""}/>`;
+          lines += marker(s.shape, x(n - 1), y(rows[n - 1][s.idx]), s.color, "var(--surface)");
+        }
+        // PC: 선 끝 이름표. 16px보다 가까우면 아래로 밀고, 아래 여백을 넘으면 위로 되민다
+        if (!st.isM) {
+          const labs = SERIES.map((s) => ({ s, yy: y(rows[n - 1][s.idx]) })).sort(
+            (a, b) => a.yy - b.yy,
+          );
+          for (let k = 1; k < labs.length; k++)
+            if (labs[k].yy - labs[k - 1].yy < 16) labs[k].yy = labs[k - 1].yy + 16;
+          const maxY = H - M.b - 4;
+          if (labs.at(-1).yy > maxY) {
+            labs.at(-1).yy = maxY;
+            for (let k = labs.length - 2; k >= 0; k--)
+              if (labs[k + 1].yy - labs[k].yy < 16) labs[k].yy = labs[k + 1].yy - 16;
+          }
+          for (const l of labs)
+            lines += `<text class="end-label" x="${x(n - 1) + 10}" y="${l.yy + 4}">${l.s.short}</text>`;
+        }
+        svg.innerHTML = `<text x="4" y="14">지수 (시작일 = 100)</text>${g}${lines}<g class="cross"></g>`;
+        st.geo = { x, y, W, H, M };
+        if (st.tip)
+          select(
+            el,
+            rows.findIndex((r) => r.date === st.tip),
+          );
+        else rest(el);
+      }
+      function setReadout(el, i) {
+        const st = views.get(el.dataset.view);
+        el.parentElement.querySelector(".readout").innerHTML = readoutHTML(st, i);
+      }
+      function select(el, i) {
+        const st = views.get(el.dataset.view);
+        const { rows } = st.view;
+        const { x, y, H, M } = st.geo;
+        i = Math.max(0, Math.min(rows.length - 1, i));
+        st.cur = i;
+        const r = rows[i];
+        let cross = `<line x1="${x(i)}" x2="${x(i)}" y1="${M.t}" y2="${H - M.b}" stroke="var(--muted)" stroke-width="1"/>`;
+        for (const s of SERIES)
+          cross += marker(s.shape, x(i), y(r[s.idx]), s.color, "var(--surface)");
+        el.querySelector(".cross").innerHTML = cross;
+        setReadout(el, i);
+        el.querySelector(".sr-only").textContent =
+          `${r.date} ${WD[dow(r.date)]}요일, ` +
+          SERIES.map((s) => `${s.name} ${fmtVal(s.key, r)} 지수 ${idxF.format(r[s.idx])}`).join(
+            ", ",
+          );
+      }
+      function rest(el) {
+        const st = views.get(el.dataset.view);
+        st.cur = null;
+        el.querySelector(".cross").innerHTML = "";
+        setReadout(el, st.view.rows.length - 1);
+      }
+      function nearest(el, clientX) {
+        const st = views.get(el.dataset.view);
+        const rect = el.getBoundingClientRect();
+        const { W, M } = st.geo;
+        return Math.round(
+          ((clientX - rect.left - M.l) / (W - M.l - M.r)) * (st.view.rows.length - 1),
+        );
+      }
+      function wire(el) {
+        const st = views.get(el.dataset.view);
+        el.addEventListener("pointermove", (e) => {
+          if (e.pointerType === "mouse" || e.buttons) select(el, nearest(el, e.clientX));
+        });
+        el.addEventListener("pointerdown", (e) => select(el, nearest(el, e.clientX)));
+        el.addEventListener("pointerleave", (e) => {
+          if (e.pointerType === "mouse" && document.activeElement !== el) rest(el);
+        });
+        el.addEventListener("blur", () => rest(el));
+        el.addEventListener("keydown", (e) => {
+          const n = st.view.rows.length;
+          const cur = st.cur ?? n - 1;
+          const map = { ArrowLeft: cur - 1, ArrowRight: cur + 1, Home: 0, End: n - 1 };
+          if (e.key in map) {
+            e.preventDefault();
+            select(el, map[e.key]);
+          } else if (e.key === "Escape") rest(el);
+        });
+      }
+      document.addEventListener("pointerdown", (e) => {
+        document.querySelectorAll(".chart[data-view]").forEach((el) => {
+          if (!el.contains(e.target) && views.get(el.dataset.view).cur != null) rest(el);
+        });
+      });
+
+      // ---------- 칸 목록 ----------
+      const base = (state, theme, width, extra = {}) => ({
+        state,
+        sym: "HLVR",
+        period: "1y",
+        theme,
+        width,
+        ...extra,
+      });
+      const quad = (state, extra = {}) => [
+        base(state, "light", 1280, extra),
+        base(state, "dark", 1280, extra),
+        base(state, "light", 375, extra),
+        base(state, "dark", 375, extra),
+      ];
+      const scen = (sym, period, theme, width) => ({ state: "ok", sym, period, theme, width });
+      const SECTIONS = [
+        {
+          title: "1. 정상: 기본 화면 (HLVR · 1년)",
+          note: "첫 화면 기본값(D11: 기본 종목 HLVR, PRD Q4: 기본 1년). 카드 셋이 모두 1년 원화 환산 수익률을 보이고 HLVR이 선택됨. 해석 라벨은 규칙 3b '환율이 수익을 키움'. 값 줄은 쉬는 상태라 끝 날짜 값.",
+          cells: quad("ok"),
+        },
+        {
+          title: "2. 정상: 종목·기간 조합별 해석 라벨",
+          note: "다섯 칸의 해석 라벨이 모두 다르고, 1번 칸(3b)과도 다르다. 결과는 아래 '화면 결정 > 그래프 해석 규칙'의 3종목 × 4기간 표와 같다. 기간을 바꾸면 카드 머리줄 문구와 카드 세 개의 숫자가 함께 바뀐다.",
+          cells: [
+            scen("BRMF", "1y", "light", 1280),
+            scen("CRVN", "1y", "dark", 1280),
+            scen("HLVR", "3m", "light", 375),
+            scen("HLVR", "1m", "dark", 375),
+            scen("BRMF", "3m", "light", 375),
+          ],
+        },
+        {
+          title: "3. 값 줄·포커스·선택",
+          note: "툴팁 대신 판 위쪽 고정 값 줄이 고른 날짜를 보인다. 2025-12-26은 ECB 휴일이고 미국은 개장일이라 12-24 환율을 쓴다(PRD Q2) → 값 줄 맨 아래 주석. 키보드 칸은 차트 둘레 포커스 링. 마지막 두 칸은 종목 카드 포커스(라디오 그룹에 Tab으로 들어오면 선택된 카드에 링)와 기간 칩 '3개월' 포커스(선택은 '1년').",
+          cells: [
+            base("ok", "light", 1280, {
+              tip: "2025-12-26",
+              focus: "chart",
+              label: "키보드 포커스 + 값 줄 (12-24 환율 사용)",
+            }),
+            base("ok", "dark", 1280, {
+              tip: "2026-03-16",
+              focus: "chart",
+              label: "키보드 포커스 + 값 줄",
+            }),
+            base("ok", "light", 375, { tip: "2026-03-16", label: "터치로 고른 날짜" }),
+            base("ok", "dark", 375, {
+              tip: "2025-12-26",
+              label: "터치로 고른 날짜 (12-24 환율 사용)",
+            }),
+            base("ok", "dark", 1280, { focus: "card", label: "종목 카드 포커스" }),
+            base("ok", "light", 375, { focus: "period", label: "기간 칩 포커스" }),
+          ],
+        },
+        {
+          title: "4. 로딩",
+          note: "샘플 도장·출처·기준일·주석은 그대로. 카드·칩은 계속 누를 수 있다(주가는 로컬 샘플이라 종목을 바꿔도 환율만 기다리면 된다). 카드 수익률·문장 숫자·해석 라벨·값 줄·차트 자리에 막대, 높이는 정상과 같다.",
+          cells: quad("loading"),
+        },
+        {
+          title: "5. 실패 (재시도)",
+          note: "네트워크·HTTP·응답 형식 오류(E5). 카드 수익률·문장 숫자·해석 라벨 자리는 '–'(스크린리더 '값 없음'). 카드·칩은 그대로 누를 수 있다. 마지막 칸은 '다시 시도' 버튼 포커스.",
+          cells: [
+            base("error", "light", 1280),
+            base("error", "dark", 1280),
+            base("error", "light", 375),
+            base("error", "dark", 375, { focus: "retry", label: "다시 시도 포커스" }),
+          ],
+        },
+        {
+          title: "6. 데이터 없음 (재시도 없음)",
+          note: "200 + 빈 배열, 또는 첫 주가 날짜에 맞출 환율 없음(E5). 다시 시도해도 결과가 같아 버튼을 두지 않는다. '–' 표시는 실패와 같다.",
+          cells: quad("empty"),
+        },
+      ];
+      const STATE_NAME = { ok: "정상", loading: "로딩", error: "실패", empty: "데이터 없음" };
+      const CELLS = [];
+      function cellLabel(c) {
+        let extra = c.label ?? "";
+        if (!c.label && c.state === "ok") {
+          const ins = classify(buildView(c.sym, c.period).change);
+          extra = `${c.sym} · ${PERIODS[c.period].label} · ${ins.label}`;
+        }
+        return `${STATE_NAME[c.state]}${extra ? ` · ${extra}` : ""} / ${c.theme === "light" ? "라이트" : "다크"} / ${c.width}px`;
+      }
+      function mountCell(i) {
+        const c = CELLS[i];
+        const host = document.querySelector(`[data-cell="${i}"]`);
+        host.innerHTML = `<span class="cell-label">${cellLabel(c)}</span>${frameHTML(c)}`;
+        host.querySelectorAll(".chart[data-view]").forEach((el) => {
+          drawChart(el);
+          wire(el);
+        });
+      }
+      let html = "";
+      for (const sec of SECTIONS) {
+        html += `<section class="doc" style="margin-bottom:0"><h2>${sec.title}</h2><p>${sec.note}</p></section><div class="row">`;
+        for (const c of sec.cells) {
+          CELLS.push(c);
+          html += `<div data-cell="${CELLS.length - 1}"></div>`;
+        }
+        html += `</div>`;
+      }
+      document.getElementById("cells").innerHTML = html;
+      CELLS.forEach((_, i) => mountCell(i));
+      // 시안에서도 카드·칩을 눌러 볼 수 있다. 그 칸을 새 종목·기간으로 다시 그리고 포커스를 되돌린다
+      document.getElementById("cells").addEventListener("change", (e) => {
+        const host = e.target.closest("[data-cell]");
+        if (!host || e.target.type !== "radio") return;
+        const i = +host.dataset.cell;
+        Object.assign(CELLS[i], { sym: e.target.value, focus: null, tip: null, label: null });
+        mountCell(i);
+        host.querySelector(`input[value="${e.target.value}"]`).focus();
+      });
+      document.getElementById("cells").addEventListener("click", (e) => {
+        const b = e.target.closest(".chips button");
+        if (!b) return;
+        const host = b.closest("[data-cell]");
+        const i = +host.dataset.cell;
+        Object.assign(CELLS[i], { period: b.dataset.p, focus: null, tip: null, label: null });
+        mountCell(i);
+        host.querySelector(`.chips button[data-p="${b.dataset.p}"]`).focus();
+      });
+
+      // ---------- 토큰 대비 표 (WCAG 상대 휘도) ----------
+      function lum(hex) {
+        const c = hex
+          .match(/\w\w/g)
+          .map((h) => parseInt(h, 16) / 255)
+          .map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+        return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+      }
+      const ratio = (a, b) => {
+        const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p);
+        return (x + 0.05) / (y + 0.05);
+      };
+      const f2 = (v) => v.toFixed(2);
+      const T = {
+        light: {
+          bg: "#f4f6f9",
+          surface: "#ffffff",
+          fg: "#14192b",
+          muted: "#4b5568",
+          sk: "#e6eaf0",
+        },
+        dark: { bg: "#0e131b", surface: "#151b25", fg: "#e6eaf0", muted: "#a0aab9", sk: "#222a37" },
+      };
+      // [이름, 용도, 라이트 현재, 라이트 새, 다크 현재, 다크 새, 종류]
+      const TOK = [
+        ["--background", "페이지 바탕", "#ffffff", "#f4f6f9", "#0a0a0a", "#0e131b", "-"],
+        [
+          "--surface",
+          "차트 판·표 상자 바탕, 다시 시도 글자 (새)",
+          null,
+          "#ffffff",
+          null,
+          "#151b25",
+          "-",
+        ],
+        [
+          "--foreground",
+          "본문·제목·선택 막대·도장·포커스 링·100 기준선·다시 시도 바탕",
+          "#171717",
+          "#14192b",
+          "#ededed",
+          "#e6eaf0",
+          "text",
+        ],
+        [
+          "--muted",
+          "보조 글자·축 눈금·탭 기본 글자·주석 내용",
+          "#52525b",
+          "#4b5568",
+          "#a1a1aa",
+          "#a0aab9",
+          "text",
+        ],
+        ["--line", "격자·구분선·판 둘레 (장식)", "#d4d4d8", "#d6dbe3", "#3f3f46", "#2d3646", "-"],
+        ["--skeleton", "로딩 막대·블록", "#f4f4f5", "#e6eaf0", "#27272a", "#222a37", "-"],
+        [
+          "--series-price",
+          "달러 주가 선 2px 실선, 원 (새)",
+          null,
+          "#00809a",
+          null,
+          "#14a3ae",
+          "graphic",
+        ],
+        [
+          "--series-rate",
+          "환율 선 2px 점선 6/4, 사각 (새)",
+          null,
+          "#a8620a",
+          null,
+          "#cc8f22",
+          "graphic",
+        ],
+        [
+          "--series-krw",
+          "원화 환산 선 3px 실선, 마름모 (새)",
+          null,
+          "#6a3fd4",
+          null,
+          "#937cf2",
+          "graphic",
+        ],
+        ["--rise", "상승 변동률 글자 (새, M3)", null, "#d1242f", null, "#ff7b72", "text"],
+        ["--fall", "하락 변동률 글자 (새, M3)", null, "#1f5fc4", null, "#6cb6ff", "text"],
+      ];
+      const sw = (h) => `<span class="swatch" style="background:${h}"></span>${h}`;
+      const val = (cur, nw) => (cur ? `${sw(cur)} → ${sw(nw)}` : `새 ${sw(nw)}`);
+      const cr = (hex, mode, kind) => {
+        if (kind === "-") return "–";
+        const a = ratio(hex, T[mode].bg);
+        const b = ratio(hex, T[mode].surface);
+        const min = Math.min(a, b);
+        const need = kind === "text" ? 4.5 : 3;
+        return `${f2(min)}:1 ${min >= need ? "통과" : "미달"} (바탕 ${f2(a)} / 판 ${f2(b)})`;
+      };
+      document.getElementById("token-rows").innerHTML = TOK.map(
+        ([n, use, lc, l, dc, d, kind]) =>
+          `<tr><td><code>${n}</code></td><td>${use}</td><td>${val(lc, l)}</td><td>${cr(l, "light", kind)}</td><td>${val(dc, d)}</td><td>${cr(d, "dark", kind)}</td></tr>`,
+      ).join("");
+      // D11~D14 요소의 짝 대비 [이름, 앞 키, 뒤 키, 기준]
+      const PAIRS = [
+        ["카드 회사명 (foreground / surface)", "fg", "surface", 4.5],
+        ["카드 티커·머리줄·근거 (muted / surface)", "muted", "surface", 4.5],
+        ["카드 머리줄 (muted / background)", "muted", "bg", 4.5],
+        ["카드 상승 수익률 (rise / surface)", "rise", "surface", 4.5],
+        ["카드 하락 수익률 (fall / surface)", "fall", "surface", 4.5],
+        ["카드 선택 테두리·체크 (foreground / surface, 1.4.11)", "fg", "surface", 3],
+        ["칩 비선택 글자 (muted / surface)", "muted", "surface", 4.5],
+        ["칩 호버 글자 (foreground / skeleton)", "fg", "sk", 4.5],
+        ["칩 선택 글자 (surface / foreground)", "surface", "fg", 4.5],
+        ["칩 선택 채움 vs 판 (1.4.11)", "fg", "surface", 3],
+        ["해석 이름표 (muted / surface)", "muted", "surface", 4.5],
+        ["해석 라벨 (foreground / surface)", "fg", "surface", 4.5],
+        ["로딩 문구 (muted / skeleton)", "muted", "sk", 4.5],
+        ["다시 시도 (surface / foreground)", "surface", "fg", 4.5],
+        ["포커스 링 vs 바탕 (1.4.11)", "fg", "bg", 3],
+        ["포커스 링 vs 판 (1.4.11)", "fg", "surface", 3],
+      ];
+      T.light.rise = "#d1242f";
+      T.light.fall = "#1f5fc4";
+      T.dark.rise = "#ff7b72";
+      T.dark.fall = "#6cb6ff";
+      const pc = (m, a, b, need) => {
+        const v = ratio(T[m][a], T[m][b]);
+        return `${f2(v)}:1 ${v >= need ? "통과" : "<b>미달</b>"}`;
+      };
+      document.getElementById("pair-rows").innerHTML = PAIRS.map(
+        ([n, a, b, need]) =>
+          `<tr><td>${n}</td><td>${pc("light", a, b, need)}</td><td>${pc("dark", a, b, need)}</td><td>${need}:1</td></tr>`,
+      ).join("");
+
+      // ---------- 3종목 × 4기간 해석 결과표 ----------
+      const SHOWN = new Map();
+      CELLS.forEach((c, i) => {
+        if (c.state === "ok" && !c.label) SHOWN.set(`${c.sym}-${c.period}`, true);
+      });
+      let mx = `<table class="dtable"><thead><tr><th>종목</th><th>기간</th><th>달러 주가 s</th><th>환율 r</th><th>원화 환산 k</th><th>규칙</th><th>라벨</th><th>근거</th><th>칸</th></tr></thead><tbody>`;
+      for (const sk of Object.keys(SYMBOLS))
+        for (const pk of Object.keys(PERIODS)) {
+          const ch = buildView(sk, pk).change;
+          const ins = classify(ch);
+          mx += `<tr><td>${sk}</td><td>${PERIODS[pk].label}</td><td class="num">${fmtPct(ch.price)}</td><td class="num">${fmtPct(ch.rate)}</td><td class="num">${fmtPct(ch.krw)}</td><td>${ins.n}</td><td>${ins.label}</td><td>${ins.why}</td><td>${SHOWN.has(`${sk}-${pk}`) ? "그림" : ""}</td></tr>`;
+        }
+      document.getElementById("matrix").innerHTML =
+        mx +
+        `</tbody></table><p>12조합에서 10개 갈래 중 8개가 나온다(1·2a는 안 나옴. 2a와 같은 라벨은 3a로 CRVN 1년에 나온다). '칸'은 1·2절에 그린 조합. 나머지는 아무 칸에서 카드·칩을 눌러 볼 수 있다.</p>`;
+    </script>
+  </body>
+</html>
