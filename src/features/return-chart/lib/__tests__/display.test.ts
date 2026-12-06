@@ -39,23 +39,23 @@ describe("getPeriodLabel", () => {
 });
 
 describe("buildSummaryItems", () => {
-  it("계열 3개를 달러 주가 → 환율 → 원화 환산 주가 순서로 문장 주어와 함께 만든다", () => {
+  it("계열 3개를 달러 주가 → 환율 → 원화 환산 주가 순서로 조사까지 붙은 문장 주어와 함께 만든다", () => {
     const items = buildSummaryItems({ priceReturn: 0.22, fxReturn: 0.0534, krwReturn: 0.2852 });
 
     expect(items).toEqual([
       {
         key: "price",
-        subject: "달러 주가",
+        subject: "달러 주가는",
         change: { text: "+22.00%", direction: "up", isMissing: false },
       },
       {
         key: "rate",
-        subject: "환율",
+        subject: "환율은",
         change: { text: "+5.34%", direction: "up", isMissing: false },
       },
       {
         key: "krw",
-        subject: "원화 환산 주가",
+        subject: "원화 환산 주가는",
         change: { text: "+28.52%", direction: "up", isMissing: false },
       },
     ]);

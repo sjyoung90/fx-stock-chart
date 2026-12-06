@@ -7,16 +7,12 @@ import type {
   Period,
   PeriodChanges,
   RateHistoryResult,
-  SeriesKey as SeriesKeyName,
 } from "@/features/return-chart/lib/types";
 
 import { ChangeValue } from "./change-value";
 import { LoadingValue } from "./loading-value";
 import { RatesSlot } from "./rates-slot";
 import { SeriesKey } from "./series-key";
-
-// 시안 3절 첫 문장: "달러 주가는 … 환율은 … 원화 환산 주가는 …"
-const SUBJECT_PARTICLE: Record<SeriesKeyName, string> = { price: "는", rate: "은", krw: "는" };
 
 type SummarySentenceProps = {
   id: string;
@@ -52,8 +48,7 @@ export function SummarySentence({
         <Fragment key={key}>
           <span className="whitespace-nowrap">
             <SeriesKey series={key} />
-            {subject}
-            {SUBJECT_PARTICLE[key]}{" "}
+            {subject}{" "}
             <b className="font-bold tracking-[-0.01em] tabular-nums">
               <RatesSlot
                 ratesPromise={ratesPromise}

@@ -267,7 +267,7 @@ export type PriceAnchor = { date: IsoDate; price: number };
 | `DEFAULT_PERIOD`    | `"1y"`                                                                                                       | PRD Q4                 |
 | `PERIOD_DETAILS`    | `Record<Period, { months, label }>`. 기간 → 개월 수·라벨 조회(빠뜨리면 타입 오류), 라벨은 시안 3절 "기간 칩" | TS-5                   |
 | `PERIOD_OPTIONS`    | `[{ period, months, label }]` 순서 1m·3m·6m·1y. `PERIOD_DETAILS`에서 순서대로 만든다                         | M4                     |
-| `SERIES_META`       | 계열별 이름·주어·짧은 이름(시안 3절 문구), 그리는 순서(원화 환산 맨 위)                                      | 시안 2절 선 위계       |
+| `SERIES_META`       | 계열별 이름·주어(조사 포함, "환율은")·짧은 이름(시안 3절 문구), 그리는 순서(원화 환산 맨 위)                 | 시안 2절 선 위계       |
 | `INSIGHT_THRESHOLD` | `0.005`                                                                                                      | D13 ε                  |
 
 ### 5-3. `lib/date.ts` (PR1)
