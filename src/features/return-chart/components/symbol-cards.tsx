@@ -67,10 +67,11 @@ export function SymbolCards({
       </span>
       <div className="mt-1.5 grid grid-cols-3 gap-2 lg:grid-cols-[repeat(3,208px)] lg:gap-3">
         {symbols.map(({ symbol, points }) => (
-          // 선택 테두리 2px는 안쪽 그림자 1px를 더해 만든다. 테두리 폭을 바꾸지 않아 카드 크기가 그대로다.
+          // 선택 = 실제 2px 테두리, 안쪽 여백을 1px 줄여 카드 크기를 유지한다(시안 2절). 비선택을 투명 2px로
+          // 두거나 그림자로 굵기를 만들면 forced-colors에서 둘 다 같은 굵기가 되어 굵기 단서가 사라진다.
           <label
             key={symbol.code}
-            className="group border-line bg-surface has-checked:border-foreground has-focus-visible:outline-foreground not-has-checked:hover:border-muted relative block touch-manipulation rounded-lg border p-2 [-webkit-tap-highlight-color:transparent] has-checked:shadow-[inset_0_0_0_1px_var(--foreground)] has-focus-visible:outline-2 has-focus-visible:outline-offset-2 lg:px-3 lg:py-2.5"
+            className="group border-line bg-surface has-checked:border-foreground has-focus-visible:outline-foreground not-has-checked:hover:border-muted relative block touch-manipulation rounded-lg border p-2 [-webkit-tap-highlight-color:transparent] has-checked:border-2 has-checked:p-[7px] has-focus-visible:outline-2 has-focus-visible:outline-offset-2 lg:px-3 lg:py-2.5 lg:has-checked:px-[11px] lg:has-checked:py-[9px]"
           >
             <input
               type="radio"
