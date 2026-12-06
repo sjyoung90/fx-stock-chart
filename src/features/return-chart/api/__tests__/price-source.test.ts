@@ -50,6 +50,22 @@ describe("getSymbolPrices", () => {
     expect(actual).toEqual(expected);
   });
 
+  // PRD 6장 "매번 같은 값": 앵커가 아닌 날 값도 고정해, 생성 식(보간·무작위 걸음)이 바뀌면 알 수 있게 한다.
+  // 이 값이 바뀌면 차트 모양과 표 값이 바뀐 것이다. 의도한 변경일 때만 기대값을 고친다.
+  it.each([
+    ["HLVR", [153.15, 160.13, 177.47]],
+    ["BRMF", [205, 216.61, 183.01]],
+    ["CRVN", [97.85, 96.53, 97.84]],
+  ] as const)("%s의 앵커가 아닌 날 값은 정해진 값이다", async (code, expected) => {
+    const prices = await getSymbolPrices(DATA_RANGE);
+
+    const actual = ["2025-10-13", "2025-12-26", "2026-05-29"].map((date) =>
+      findPrice(prices, code, date),
+    );
+
+    expect(actual).toEqual(expected);
+  });
+
   it("두 번 호출해도 같은 값을 돌려준다", async () => {
     const first = await getSymbolPrices(DATA_RANGE);
     const second = await getSymbolPrices(DATA_RANGE);
