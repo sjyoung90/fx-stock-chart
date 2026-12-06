@@ -19,3 +19,5 @@ export type RateHistoryResult =
   | { status: "error"; reason: RateFailureReason }; // E5
 
 export type PriceAnchor = { date: IsoDate; price: number };
+
+export type AlignedRate = { rate: number; rateDate: IsoDate };
