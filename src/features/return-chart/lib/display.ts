@@ -1,4 +1,4 @@
-import { PERIOD_OPTIONS, SERIES_META } from "./constants";
+import { PERIOD_DETAILS, SERIES_META } from "./constants";
 import {
   formatDateWithWeekday,
   formatIndex,
@@ -44,9 +44,7 @@ const CHANGE_FIELD: Record<SeriesKey, keyof PeriodChanges> = {
 
 /** 1개월 · 3개월 · 6개월 · 1년 */
 export function getPeriodLabel(period: Period): string {
-  const option = PERIOD_OPTIONS.find((item) => item.period === period);
-  if (!option) throw new Error(`기간 목록에 없는 기간이다: ${period}`);
-  return option.label;
+  return PERIOD_DETAILS[period].label;
 }
 
 /** 첫 문장의 계열 3개. 변동률이 없으면(실패·데이터 없음) 세 값 모두 값 없음 (M6). */

@@ -59,50 +59,50 @@
 
 기능 폴더 이름은 `return-chart`(브랜치·plan 이름과 같다). 모든 파일은 kebab-case (NAME-1).
 
-| 경로                                                            | 역할                                                                                                   | PR  |
-| --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ | --- |
-| `src/features/return-chart/lib/types.ts`                        | 도메인 타입만 (MOD-8)                                                                                  | 1   |
-| `src/features/return-chart/lib/constants.ts`                    | `DATA_RANGE`, `DEFAULT_SYMBOL`, `DEFAULT_PERIOD`, `PERIOD_OPTIONS`, `SERIES_META`, `INSIGHT_THRESHOLD` | 1   |
-| `src/features/return-chart/lib/date.ts`                         | `YYYY-MM-DD` 문자열 날짜 유틸 (DATE-1·2)                                                               | 1   |
-| `src/features/return-chart/lib/synthetic-series.ts`             | 앵커 사이를 잇는 결정적 합성 시계열 생성 (사칙연산·정수 연산만)                                        | 1   |
-| `src/features/return-chart/api/sample-price-data.ts`            | 가상 종목 3개(D11), 종목별 앵커·변동성·시드, 미국 휴장일 목록                                          | 1   |
-| `src/features/return-chart/api/price-source.ts`                 | 주가 출처 함수 계약 `getSymbolPrices` (API-6). 지금은 샘플을 돌려준다                                  | 1   |
-| `src/features/return-chart/api/frankfurter.ts`                  | v2 ECB 요청·응답 검증·결과 분류. 서버·브라우저 공용 (API-1·2·3)                                        | 1   |
-| `src/features/return-chart/api/get-rate-history.ts`             | `'use cache'` + 조건부 `cacheLife` 래퍼. 서버 전용                                                     | 1   |
-| `src/features/return-chart/lib/period-window.ts`                | 기간 → 날짜 범위, 범위 → 거래일 창 (E3, D14 일반화)                                                    | 2   |
-| `src/features/return-chart/lib/align-rates.ts`                  | 주가 날짜마다 그날 또는 이전 최근 환율 (PRD Q2, DATE-3)                                                | 2   |
-| `src/features/return-chart/lib/comparison.ts`                   | 환산(NUM-3)·정규화·변동률(NUM-4)·화면 상태 도출                                                        | 2   |
-| `src/features/return-chart/lib/format.ts`                       | 숫자·날짜 포맷 (NUM-2·5, U+2212)                                                                       | 2   |
-| `src/features/return-chart/lib/insight.ts`                      | 그래프 해석 6규칙 (D13, 시안 4절)                                                                      | 2   |
-| `src/features/return-chart/lib/display.ts`                      | 요약 문장 항목, 값 줄, 표 행, 스크린리더 문구 조립                                                     | 2   |
-| `src/app/globals.css`                                           | 기존 토큰 5개 값 변경 + 새 토큰 6개 + `@theme inline` 연결 (B2, UI-2)                                  | 3   |
-| `src/app/layout.tsx`                                            | `export const viewport`에 `themeColor` 라이트·다크 (질문 5)                                            | 3   |
-| `src/app/page.tsx`                                              | 제목·설명 + `<ReturnChartSection />` (MOD-3)                                                           | 3   |
-| `src/features/return-chart/components/return-chart-section.tsx` | 서버. `<section>`·h2·샘플 도장·Suspense·주석, Promise 생성                                             | 3   |
-| `src/features/return-chart/components/source-notes.tsx`         | 서버. 주석 `dl` (E4, C5 주석, C8)                                                                      | 3   |
-| `src/features/return-chart/components/return-comparison.tsx`    | `"use client"` 경계. 종목·기간 상태, 하위 조합                                                         | 3   |
-| `src/features/return-chart/components/rates-slot.tsx`           | `Suspense` + `use(ratesPromise)` 렌더 함수 슬롯                                                        | 3   |
-| `src/features/return-chart/hooks/use-rate-history.ts`           | 환율 Promise 보관과 브라우저 재시도 (RC-10)                                                            | 3   |
-| `src/features/return-chart/components/symbol-cards.tsx`         | 라디오 카드 그룹 (D12)                                                                                 | 3   |
-| `src/features/return-chart/components/change-value.tsx`         | 변동률 하나: ▲/▼ + 부호 숫자 또는 "–" + 숨긴 "값 없음" (UI-3·5, M6)                                    | 3   |
-| `src/features/return-chart/components/series-key.tsx`           | 계열 키 SVG (문장 안 범례, 값 줄)                                                                      | 3   |
-| `src/features/return-chart/components/summary-sentence.tsx`     | 첫 문장(요약 + 범례, UI-8)                                                                             | 3   |
-| `src/features/return-chart/components/period-chips.tsx`         | 기간 칩 `aria-pressed` 그룹 (D12, M7)                                                                  | 3   |
-| `src/features/return-chart/components/insight-label.tsx`        | 그래프 해석 문장 (D13, M6)                                                                             | 3   |
-| `src/features/return-chart/components/board-loading.tsx`        | 판 안 로딩 (`role="status"`, `aria-busy`)                                                              | 3   |
-| `src/features/return-chart/components/rate-error-state.tsx`     | 판 안 실패 + "다시 시도" (`role="alert"`)                                                              | 3   |
-| `src/features/return-chart/components/rate-empty-state.tsx`     | 판 안 데이터 없음 (`role="status"`)                                                                    | 3   |
-| `src/features/return-chart/lib/chart-geometry.ts`               | Y 눈금, X 눈금, 척도, 선 경로, 선 끝 이름표 배치, 가장 가까운 날짜                                     | 4   |
-| `src/features/return-chart/hooks/use-element-width.ts`          | `ResizeObserver`로 차트 폭 (RC-5: 브라우저 API 동기화)                                                 | 4   |
-| `src/features/return-chart/hooks/use-media-query.ts`            | `useSyncExternalStore` + `matchMedia` (PC·모바일 차트 배치)                                            | 4   |
-| `src/features/return-chart/components/chart-board.tsx`          | 고른 날짜 상태 + 값 줄 + 차트                                                                          | 4   |
-| `src/features/return-chart/components/value-readout.tsx`        | 값 줄 (`aria-hidden`)                                                                                  | 4   |
-| `src/features/return-chart/components/comparison-chart.tsx`     | SVG 차트 + 포인터·키보드 + 숨긴 live 영역                                                              | 4   |
-| `src/features/return-chart/components/data-table.tsx`           | 날짜별 값 표 (`details`, 펼칠 때만 행을 그림)                                                          | 4   |
-| `src/test-utils/dom-events.ts`                                  | TEST-6 예외 도우미: `pointercancel`, `pointerType: "pen"`                                              | 4   |
-| `src/test-utils/layout-stubs.ts`                                | jsdom에 없는 `ResizeObserver`·`matchMedia`·`getBoundingClientRect` 대역                                | 4   |
-| `src/app/__tests__/page.test.tsx`                               | 고침: api 모듈 모킹(TEST-7), 섹션·도장·주석 존재, axe                                                  | 3   |
-| `docs/adr/0004-prerender-rates-with-use-cache.md`               | ADR (승인 2026-12-05)                                                                                  | 1   |
+| 경로                                                            | 역할                                                                                                                     | PR  |
+| --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ | --- |
+| `src/features/return-chart/lib/types.ts`                        | 도메인 타입만 (MOD-8)                                                                                                    | 1   |
+| `src/features/return-chart/lib/constants.ts`                    | `DATA_RANGE`, `DEFAULT_SYMBOL`, `DEFAULT_PERIOD`, `PERIOD_DETAILS`, `PERIOD_OPTIONS`, `SERIES_META`, `INSIGHT_THRESHOLD` | 1   |
+| `src/features/return-chart/lib/date.ts`                         | `YYYY-MM-DD` 문자열 날짜 유틸 (DATE-1·2)                                                                                 | 1   |
+| `src/features/return-chart/lib/synthetic-series.ts`             | 앵커 사이를 잇는 결정적 합성 시계열 생성 (사칙연산·정수 연산만)                                                          | 1   |
+| `src/features/return-chart/api/sample-price-data.ts`            | 가상 종목 3개(D11), 종목별 앵커·변동성·시드, 미국 휴장일 목록                                                            | 1   |
+| `src/features/return-chart/api/price-source.ts`                 | 주가 출처 함수 계약 `getSymbolPrices` (API-6). 지금은 샘플을 돌려준다                                                    | 1   |
+| `src/features/return-chart/api/frankfurter.ts`                  | v2 ECB 요청·응답 검증·결과 분류. 서버·브라우저 공용 (API-1·2·3)                                                          | 1   |
+| `src/features/return-chart/api/get-rate-history.ts`             | `'use cache'` + 조건부 `cacheLife` 래퍼. 서버 전용                                                                       | 1   |
+| `src/features/return-chart/lib/period-window.ts`                | 기간 → 날짜 범위, 범위 → 거래일 창 (E3, D14 일반화)                                                                      | 2   |
+| `src/features/return-chart/lib/align-rates.ts`                  | 주가 날짜마다 그날 또는 이전 최근 환율 (PRD Q2, DATE-3)                                                                  | 2   |
+| `src/features/return-chart/lib/comparison.ts`                   | 환산(NUM-3)·정규화·변동률(NUM-4)·화면 상태 도출                                                                          | 2   |
+| `src/features/return-chart/lib/format.ts`                       | 숫자·날짜 포맷 (NUM-2·5, U+2212)                                                                                         | 2   |
+| `src/features/return-chart/lib/insight.ts`                      | 그래프 해석 6규칙 (D13, 시안 4절)                                                                                        | 2   |
+| `src/features/return-chart/lib/display.ts`                      | 요약 문장 항목, 값 줄, 표 행, 스크린리더 문구 조립                                                                       | 2   |
+| `src/app/globals.css`                                           | 기존 토큰 5개 값 변경 + 새 토큰 6개 + `@theme inline` 연결 (B2, UI-2)                                                    | 3   |
+| `src/app/layout.tsx`                                            | `export const viewport`에 `themeColor` 라이트·다크 (질문 5)                                                              | 3   |
+| `src/app/page.tsx`                                              | 제목·설명 + `<ReturnChartSection />` (MOD-3)                                                                             | 3   |
+| `src/features/return-chart/components/return-chart-section.tsx` | 서버. `<section>`·h2·샘플 도장·Suspense·주석, Promise 생성                                                               | 3   |
+| `src/features/return-chart/components/source-notes.tsx`         | 서버. 주석 `dl` (E4, C5 주석, C8)                                                                                        | 3   |
+| `src/features/return-chart/components/return-comparison.tsx`    | `"use client"` 경계. 종목·기간 상태, 하위 조합                                                                           | 3   |
+| `src/features/return-chart/components/rates-slot.tsx`           | `Suspense` + `use(ratesPromise)` 렌더 함수 슬롯                                                                          | 3   |
+| `src/features/return-chart/hooks/use-rate-history.ts`           | 환율 Promise 보관과 브라우저 재시도 (RC-10)                                                                              | 3   |
+| `src/features/return-chart/components/symbol-cards.tsx`         | 라디오 카드 그룹 (D12)                                                                                                   | 3   |
+| `src/features/return-chart/components/change-value.tsx`         | 변동률 하나: ▲/▼ + 부호 숫자 또는 "–" + 숨긴 "값 없음" (UI-3·5, M6)                                                      | 3   |
+| `src/features/return-chart/components/series-key.tsx`           | 계열 키 SVG (문장 안 범례, 값 줄)                                                                                        | 3   |
+| `src/features/return-chart/components/summary-sentence.tsx`     | 첫 문장(요약 + 범례, UI-8)                                                                                               | 3   |
+| `src/features/return-chart/components/period-chips.tsx`         | 기간 칩 `aria-pressed` 그룹 (D12, M7)                                                                                    | 3   |
+| `src/features/return-chart/components/insight-label.tsx`        | 그래프 해석 문장 (D13, M6)                                                                                               | 3   |
+| `src/features/return-chart/components/board-loading.tsx`        | 판 안 로딩 (`role="status"`, `aria-busy`)                                                                                | 3   |
+| `src/features/return-chart/components/rate-error-state.tsx`     | 판 안 실패 + "다시 시도" (`role="alert"`)                                                                                | 3   |
+| `src/features/return-chart/components/rate-empty-state.tsx`     | 판 안 데이터 없음 (`role="status"`)                                                                                      | 3   |
+| `src/features/return-chart/lib/chart-geometry.ts`               | Y 눈금, X 눈금, 척도, 선 경로, 선 끝 이름표 배치, 가장 가까운 날짜                                                       | 4   |
+| `src/features/return-chart/hooks/use-element-width.ts`          | `ResizeObserver`로 차트 폭 (RC-5: 브라우저 API 동기화)                                                                   | 4   |
+| `src/features/return-chart/hooks/use-media-query.ts`            | `useSyncExternalStore` + `matchMedia` (PC·모바일 차트 배치)                                                              | 4   |
+| `src/features/return-chart/components/chart-board.tsx`          | 고른 날짜 상태 + 값 줄 + 차트                                                                                            | 4   |
+| `src/features/return-chart/components/value-readout.tsx`        | 값 줄 (`aria-hidden`)                                                                                                    | 4   |
+| `src/features/return-chart/components/comparison-chart.tsx`     | SVG 차트 + 포인터·키보드 + 숨긴 live 영역                                                                                | 4   |
+| `src/features/return-chart/components/data-table.tsx`           | 날짜별 값 표 (`details`, 펼칠 때만 행을 그림)                                                                            | 4   |
+| `src/test-utils/dom-events.ts`                                  | TEST-6 예외 도우미: `pointercancel`, `pointerType: "pen"`                                                                | 4   |
+| `src/test-utils/layout-stubs.ts`                                | jsdom에 없는 `ResizeObserver`·`matchMedia`·`getBoundingClientRect` 대역                                                  | 4   |
+| `src/app/__tests__/page.test.tsx`                               | 고침: api 모듈 모킹(TEST-7), 섹션·도장·주석 존재, axe                                                                    | 3   |
+| `docs/adr/0004-prerender-rates-with-use-cache.md`               | ADR (승인 2026-12-05)                                                                                                    | 1   |
 
 `shared/`로 옮기는 것은 없다 (MOD-2). F2가 같은 기능 폴더를 쓸지는 F2 설계가 정한다.
 
@@ -258,14 +258,15 @@ export type PriceAnchor = { date: IsoDate; price: number };
 
 ### 5-2. 상수 (`lib/constants.ts`)
 
-| 이름                | 값·내용                                                                   | 근거                   |
-| ------------------- | ------------------------------------------------------------------------- | ---------------------- |
-| `DATA_RANGE`        | `{ start: "2025-07-28", end: "2026-07-28" }`                              | E2. 기준일(M1)도 `end` |
-| `DEFAULT_SYMBOL`    | `"HLVR"`                                                                  | D11                    |
-| `DEFAULT_PERIOD`    | `"1y"`                                                                    | PRD Q4                 |
-| `PERIOD_OPTIONS`    | `[{ period, months, label }]` 순서 1m·3m·6m·1y, 라벨은 시안 3절 "기간 칩" | M4                     |
-| `SERIES_META`       | 계열별 이름·주어·짧은 이름(시안 3절 문구), 그리는 순서(원화 환산 맨 위)   | 시안 2절 선 위계       |
-| `INSIGHT_THRESHOLD` | `0.005`                                                                   | D13 ε                  |
+| 이름                | 값·내용                                                                                                      | 근거                   |
+| ------------------- | ------------------------------------------------------------------------------------------------------------ | ---------------------- |
+| `DATA_RANGE`        | `{ start: "2025-07-28", end: "2026-07-28" }`                                                                 | E2. 기준일(M1)도 `end` |
+| `DEFAULT_SYMBOL`    | `"HLVR"`                                                                                                     | D11                    |
+| `DEFAULT_PERIOD`    | `"1y"`                                                                                                       | PRD Q4                 |
+| `PERIOD_DETAILS`    | `Record<Period, { months, label }>`. 기간 → 개월 수·라벨 조회(빠뜨리면 타입 오류), 라벨은 시안 3절 "기간 칩" | TS-5                   |
+| `PERIOD_OPTIONS`    | `[{ period, months, label }]` 순서 1m·3m·6m·1y. `PERIOD_DETAILS`에서 순서대로 만든다                         | M4                     |
+| `SERIES_META`       | 계열별 이름·주어·짧은 이름(시안 3절 문구), 그리는 순서(원화 환산 맨 위)                                      | 시안 2절 선 위계       |
+| `INSIGHT_THRESHOLD` | `0.005`                                                                                                      | D13 ε                  |
 
 ### 5-3. `lib/date.ts` (PR1)
 
@@ -323,7 +324,7 @@ export type PriceAnchor = { date: IsoDate; price: number };
 
 | 함수                                                                                    | 동작과 경계                                                                                                                                                                                                                              |
 | --------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `resolvePeriodRange(period: Period, end: IsoDate): DateRange`                           | `{ start: subtractMonths(end, months), end }`. 달력 날짜일 뿐 거래일 보정은 하지 않는다                                                                                                                                                  |
+| `resolvePeriodRange(period: Period, end: IsoDate): DateRange`                           | `{ start: subtractMonths(end, PERIOD_DETAILS[period].months), end }`. 달력 날짜일 뿐 거래일 보정은 하지 않는다                                                                                                                           |
 | `selectWindow<T extends { date: IsoDate }>(points: T[], range: DateRange): T[] \| null` | `points`는 날짜 오름차순. 시작 = `range.start` 이하 가장 늦은 날짜(E3), 끝 = `range.end` 이하 가장 늦은 날짜. 시작보다 이른 데이터가 없거나(`range.start` < 첫 날짜) 시작 > 끝이면 `null`. D14(임의 시작·종료)도 이 함수 하나로 처리한다 |
 
 **`lib/align-rates.ts`**
@@ -364,7 +365,7 @@ export type PriceAnchor = { date: IsoDate; price: number };
 
 | 함수                                                               | 동작                                                                                                                                                                                                                        |
 | ------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `getPeriodLabel(period: Period): string`                           | `1년` 등 (`PERIOD_OPTIONS`)                                                                                                                                                                                                 |
+| `getPeriodLabel(period: Period): string`                           | `1년` 등 (`PERIOD_DETAILS`)                                                                                                                                                                                                 |
 | `buildSummaryItems(changes: PeriodChanges \| null): SummaryItem[]` | 계열 3개 `{ key, subject, change: ChangeDisplay }`. `null`(실패·빈 데이터)이면 세 값 모두 `isMissing`. 타입 `SummaryItem`은 이 파일에서 export                                                                              |
 | `buildReadout(row: ComparisonRow): Readout`                        | `{ dateText, cells: [{ key, name, valueText, indexText }], carryNote: string \| null, announcement: string }`. `rateDate !== date`면 `carryNote` = 시안 3절 "값 줄" 문구. `announcement` = 시안 6절 "값 줄" 스크린리더 문구 |
 | `toTableRow(row: ComparisonRow): TableRow`                         | `{ date, price, rate, carryLabel: string \| null, krwPrice }` (문자열). `carryLabel` 예 `12-24 환율`                                                                                                                        |
@@ -659,3 +660,4 @@ type DataTableProps = { symbol: StockSymbol; period: Period; rows: ComparisonRow
 | 2026-12-06 | 5-5 `fetchUsdKrwRates`        | 본문을 `text()`로 받고 `JSON.parse`로 해석한다. 본문 읽기 실패(연결 끊김·시간 초과)는 `error/network`                                                                                                                                   | 설계에 본문 읽기 실패 분류가 없었다. `res.json()` 하나로 받으면 읽기 실패와 파싱 실패를 `SyntaxError` 여부로 갈라야 하는데, Jest(vm 영역)에서 `instanceof SyntaxError`가 맞지 않아 테스트로 지킬 수 없었다. 두 단계로 나누면 `instanceof` 없이 갈린다. 사용자에게 보이는 화면은 같다(실패 + 다시 시도) | 개발자 승인 (2026-12-06, PR 1 리뷰 ❓1) |
 | 2026-12-06 | 5-4, 5-5 `SAMPLE_SERIES_SPEC` | HLVR 시드를 11 → 1677로 바꾼다. 1년 경로 최저가가 시작가 대비 −7.7%(2025-10-13 138.46) → 시작가 아래로 내려가지 않음, 고점 대비 최대 낙폭 −9.9% → −3.4%. "시작가·고점 대비 4% 안" 테스트를 더한다. 앵커는 그대로라 9-4 12칸 결과는 같다 | 기본 종목·기본 기간(1Y) 첫 화면에서 "꾸준한 상승" 종목이 두 달 반 동안 기준선 100 아래에 있었다. 중간 앵커를 더하면 경로를 앵커 값으로 직접 정해야 해 시드 조정을 골랐다                                                                                                                               | 개발자 승인 (2026-12-06, PR 1 리뷰 ❓2) |
 | 2026-12-06 | 5-6 `buildComparison`         | 창 첫 주가·환율이 유한 양수가 아니면 `null`(화면 "데이터 없음")                                                                                                                                                                         | 첫 값은 모든 지수의 분모라 0이면 변동률만 `null`이 되고 지수는 Infinity·NaN인 행이 success로 나갔다. 그릴 수 없는 창을 한곳에서 막는다. 지수를 `null` 허용으로 바꾸는 안은 PR 3·4 컴포넌트까지 번져 고르지 않았다                                                                                      | 개발자 승인 (2026-12-06, PR 2 리뷰 🟡1) |
+| 2026-12-06 | 5-2 `PERIOD_DETAILS`, 5-6     | 기간 → 개월 수·라벨을 `Record<Period, …>` 상수 `PERIOD_DETAILS`로 조회하고, `PERIOD_OPTIONS`는 이것에서 칩 순서대로 만든다                                                                                                              | `resolvePeriodRange`·`getPeriodLabel`이 `PERIOD_OPTIONS.find`의 `undefined` 때문에 도달할 수 없는 `throw`를 두 곳에 두고 있었다. 조회를 타입으로 보장해 분기와 중복을 없앤다                                                                                                                           | 개발자 위임 (2026-12-06, PR 2 리뷰 🟢1) |

@@ -1,12 +1,10 @@
-import { PERIOD_OPTIONS } from "./constants";
+import { PERIOD_DETAILS } from "./constants";
 import { subtractMonths } from "./date";
 import type { DateRange, IsoDate, Period } from "./types";
 
 /** 끝 날짜에서 기간만큼 거꾸로 잰 달력 날짜 범위. 거래일 보정은 selectWindow가 한다. */
 export function resolvePeriodRange(period: Period, end: IsoDate): DateRange {
-  const option = PERIOD_OPTIONS.find((item) => item.period === period);
-  if (!option) throw new Error(`기간 목록에 없는 기간이다: ${period}`);
-  return { start: subtractMonths(end, option.months), end };
+  return { start: subtractMonths(end, PERIOD_DETAILS[period].months), end };
 }
 
 /** 오름차순 points에서 date 이하인 마지막 점의 위치. 없으면 −1. */
