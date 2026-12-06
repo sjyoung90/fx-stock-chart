@@ -50,6 +50,22 @@ describe("getSymbolPrices", () => {
     expect(actual).toEqual(expected);
   });
 
+  // PRD 6장 "매번 같은 값": 앵커가 아닌 날 값도 고정해, 생성 식(보간·무작위 걸음)이 바뀌면 알 수 있게 한다.
+  // 이 값이 바뀌면 차트 모양과 표 값이 바뀐 것이다. 의도한 변경일 때만 기대값을 고친다.
+  it.each([
+    ["HLVR", [153.15, 160.13, 177.47]],
+    ["BRMF", [205, 216.61, 183.01]],
+    ["CRVN", [97.85, 96.53, 97.84]],
+  ] as const)("%s의 앵커가 아닌 날 값은 정해진 값이다", async (code, expected) => {
+    const prices = await getSymbolPrices(DATA_RANGE);
+
+    const actual = ["2025-10-13", "2025-12-26", "2026-05-29"].map((date) =>
+      findPrice(prices, code, date),
+    );
+
+    expect(actual).toEqual(expected);
+  });
+
   it("두 번 호출해도 같은 값을 돌려준다", async () => {
     const first = await getSymbolPrices(DATA_RANGE);
     const second = await getSymbolPrices(DATA_RANGE);
@@ -67,6 +83,25 @@ describe("getSymbolPrices", () => {
         expect(Math.abs(dailyChange)).toBeLessThan(0.08);
       }
     }
+  });
+
+  // PR 1 리뷰 ❓2 (개발자 결정 2026-12-06): 기본 종목·기본 기간 첫 화면이 "꾸준한 상승"으로 보이게 한다.
+  it("HLVR 1년 경로는 시작가 대비로도, 고점 대비로도 4% 넘게 내려가지 않는다", async () => {
+    const prices = await getSymbolPrices(DATA_RANGE);
+    const hlvr = prices.find((item) => item.symbol.code === "HLVR")?.points ?? [];
+
+    const startPrice = hlvr[0].price;
+    let peak = startPrice;
+    let worstFromStart = 0;
+    let worstFromPeak = 0;
+    for (const { price } of hlvr) {
+      peak = Math.max(peak, price);
+      worstFromStart = Math.min(worstFromStart, price / startPrice - 1);
+      worstFromPeak = Math.min(worstFromPeak, price / peak - 1);
+    }
+
+    expect(worstFromStart).toBeGreaterThan(-0.04);
+    expect(worstFromPeak).toBeGreaterThan(-0.04);
   });
 
   it("범위 일부를 요청하면 그 범위와 겹치는 날짜만 돌려준다", async () => {
