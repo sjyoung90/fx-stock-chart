@@ -8,6 +8,7 @@ import {
   formatSpokenDate,
   formatUsd,
   toChangeDisplay,
+  toDisplayedHundredths,
 } from "../format";
 
 const MINUS = "−";
@@ -31,6 +32,29 @@ describe("formatPercent", () => {
 
     expect(text).not.toContain("-");
     expect(text.startsWith(MINUS)).toBe(true);
+  });
+});
+
+describe("toDisplayedHundredths", () => {
+  // 해석 규칙이 화면에 보이는 숫자로 판정하도록, formatPercent와 같은 반올림 결과를 0.01% 단위 정수로 준다.
+  it.each([
+    [0.2852, 2852],
+    [-0.073, -730],
+    [0, 0],
+    [-0.00001, 0],
+    [-0.00005, -1],
+    [0.00005, 1],
+    [12.3456, 123456],
+    [1407 / 1400 - 1, 50],
+  ])("%p는 화면에 보이는 대로 %d(0.01%% 단위)다", (ratio, expected) => {
+    expect(toDisplayedHundredths(ratio)).toBe(expected);
+  });
+
+  it("formatPercent 결과와 같은 숫자다", () => {
+    const ratio = 1407 / 1400 - 1;
+
+    expect(formatPercent(ratio)).toBe("+0.50%");
+    expect(toDisplayedHundredths(ratio)).toBe(50);
   });
 });
 

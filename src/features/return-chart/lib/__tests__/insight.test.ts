@@ -92,8 +92,8 @@ describe("classifyInsight", () => {
       expect(classifyInsight(changes(0.001, 0.05, 0))?.rule).toBe("2a");
     });
 
-    it("둘 다 오르고 환율과 주가 변동이 같으면 3a다 (r ≥ s)", () => {
-      expect(classifyInsight(changes(0.05, 0.05, 0.1025))?.rule).toBe("3a");
+    it("둘 다 오르고 환율과 주가 변동이 같으면 3b다 (3a는 r > s)", () => {
+      expect(classifyInsight(changes(0.05, 0.05, 0.1025))?.rule).toBe("3b");
     });
 
     it("주가는 오르고 환율은 내려 원화 환산이 0이면 4b다 (k > 0일 때만 4a)", () => {
@@ -103,10 +103,39 @@ describe("classifyInsight", () => {
     it("주가는 내리고 환율은 올라 원화 환산이 0이면 5b다 (k < 0일 때만 5a)", () => {
       expect(classifyInsight(changes(-0.05, 0.05, 0))?.rule).toBe("5b");
     });
+  });
 
-    it("반올림 전 값으로 비교한다 (NUM-1)", () => {
-      // 표시는 둘 다 +5.00%지만 r < s라 3b다.
+  // PR 2 리뷰 ❓2 (개발자 결정 2026-12-06): 모든 판정은 화면 표시값(formatPercent와 같은 반올림) 기준이다.
+  describe("화면 표시값 기준 판정", () => {
+    it("환율이 +0.50%로 보이면 계산값이 ε보다 조금 작아도 규칙 1이 아니다", () => {
+      const r = 1407 / 1400 - 1; // 0.004999…
+
+      expect(classifyInsight(changes(0.1, r, 0.1055))?.rule).toBe("3b");
+    });
+
+    it("환율이 +0.49%로 보이면 규칙 1이다", () => {
+      expect(classifyInsight(changes(0.1, 0.0049, 0.1054))?.rule).toBe("1");
+    });
+
+    it("주가가 −0.50%로 보이면 규칙 2가 아니다", () => {
+      expect(classifyInsight(changes(-0.004996, 0.05, 0.045))?.rule).toBe("5b");
+    });
+
+    it("환율과 주가가 같은 숫자로 보이면 r = s로 보고 3b다", () => {
       expect(classifyInsight(changes(0.05001, 0.04999, 0.1025))?.rule).toBe("3b");
+    });
+
+    it("환율이 주가보다 0.01%p라도 크게 보이면 3a다", () => {
+      expect(classifyInsight(changes(0.05, 0.0501, 0.1035))?.rule).toBe("3a");
+    });
+
+    it("원화 환산이 0.00%로 보이면 계산값이 음수여도 0으로 본다 (2a·5b)", () => {
+      expect(classifyInsight(changes(0.001, -0.05, -0.00004))?.rule).toBe("2a");
+      expect(classifyInsight(changes(-0.05, 0.05, -0.00004))?.rule).toBe("5b");
+    });
+
+    it("원화 환산이 0.00%로 보이면 계산값이 양수여도 0으로 본다 (4b)", () => {
+      expect(classifyInsight(changes(0.05, -0.05, 0.00004))?.rule).toBe("4b");
     });
   });
 

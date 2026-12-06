@@ -47,6 +47,20 @@ export function formatPercent(ratio: number): string {
   return formatPercentWithDirection(ratio).text;
 }
 
+/**
+ * formatPercent와 같은 반올림 결과를 0.01% 단위 정수로 돌려준다 (+0.50% → 50, −7.30% → −730).
+ * 그래프 해석이 화면에 보이는 숫자로 판정하게 한다(PR 2 리뷰 ❓2). 반올림을 Intl 한 곳에서만 한다 (NUM-5).
+ */
+export function toDisplayedHundredths(ratio: number): number {
+  const parts = percentFormatter.formatToParts(ratio);
+  const digits = parts
+    .filter((part) => part.type === "integer" || part.type === "fraction")
+    .map((part) => part.value)
+    .join("");
+  const magnitude = Number(digits);
+  return parts.some((part) => part.type === "minusSign") ? -magnitude : magnitude;
+}
+
 /** 변동률 하나의 화면 표시. 값이 없으면(NUM-4) 대시와 isMissing (M6). */
 export function toChangeDisplay(ratio: number | null): ChangeDisplay {
   if (ratio === null) return { text: MISSING_TEXT, direction: "flat", isMissing: true };
