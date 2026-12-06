@@ -5,7 +5,7 @@
 | 계획   | ./plan.md (이슈 #2)                                     |
 | 분석   | ./analysis.md                                           |
 | 시안   | ./mockup.html                                           |
-| ADR    | ../../adr/0004-prerender-rates-with-use-cache.md (제안) |
+| ADR    | ../../adr/0004-prerender-rates-with-use-cache.md (승인) |
 | 상태   | 승인 (2026-12-05)                                       |
 | 작성일 | 2026-12-05                                              |
 
@@ -102,7 +102,7 @@
 | `src/test-utils/dom-events.ts`                                  | TEST-6 예외 도우미: `pointercancel`, `pointerType: "pen"`                                              | 4   |
 | `src/test-utils/layout-stubs.ts`                                | jsdom에 없는 `ResizeObserver`·`matchMedia`·`getBoundingClientRect` 대역                                | 4   |
 | `src/app/__tests__/page.test.tsx`                               | 고침: api 모듈 모킹(TEST-7), 섹션·도장·주석 존재, axe                                                  | 3   |
-| `docs/adr/0004-prerender-rates-with-use-cache.md`               | ADR 초안(제안)                                                                                         | 1   |
+| `docs/adr/0004-prerender-rates-with-use-cache.md`               | ADR (승인 2026-12-05)                                                                                  | 1   |
 
 `shared/`로 옮기는 것은 없다 (MOD-2). F2가 같은 기능 폴더를 쓸지는 F2 설계가 정한다.
 
@@ -570,12 +570,12 @@ type DataTableProps = { symbol: StockSymbol; period: Period; rows: ComparisonRow
 
 줄 수는 테스트·기능 문서·ADR 제외(GIT-4). analysis 2-5 추정에 D12·D13(카드·해석)과 시안 B(값 줄)를 더해 다시 잡았다.
 
-| PR  | 브랜치                              | 포함                                                                                                                                                                      | 추정 줄 수 | 완료 조건                           |
-| --- | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- | ----------------------------------- |
-| 1   | `feat/2-return-chart` (지금 브랜치) | 기능 문서(plan·analysis·mockup·design) + ADR-0004 초안, `types`·`constants`·`date`·`synthetic-series`·`sample-price-data`·`price-source`·`frankfurter`·`get-rate-history` | 270~360    | C4(생성)·C7(검증·분류·수명)·C10     |
-| 2   | `feat/2-return-chart-calc`          | `period-window`·`align-rates`·`comparison`·`format`·`insight`·`display`                                                                                                   | 280~370    | C1·C3·C4(12칸)·C5·C6(포맷)·D13      |
-| 3   | `feat/2-return-chart-ui`            | `globals.css` 토큰, `layout.tsx` theme-color, `page.tsx`, 섹션·주석·`ReturnComparison`·`RatesSlot`·`useRateHistory`·카드·변화 값·키·첫 문장·칩·해석·판 안 상태 3종        | 350~420    | C3·C4(전환)·C5(주석)·C6(문장)·C7·C8 |
-| 4   | `feat/2-return-chart-chart`         | `chart-geometry`, 폭·미디어 훅, `ChartBoard`·`ValueReadout`·`ComparisonChart`, `DataTable`, `test-utils` 2개                                                              | 350~430    | C1·C2·C6(표)·C9·C11·C12             |
+| PR  | 브랜치                              | 포함                                                                                                                                                                 | 추정 줄 수 | 완료 조건                           |
+| --- | ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- | ----------------------------------- |
+| 1   | `feat/2-return-chart` (지금 브랜치) | 기능 문서(plan·analysis·mockup·design) + ADR-0004, `types`·`constants`·`date`·`synthetic-series`·`sample-price-data`·`price-source`·`frankfurter`·`get-rate-history` | 270~360    | C4(생성)·C7(검증·분류·수명)·C10     |
+| 2   | `feat/2-return-chart-calc`          | `period-window`·`align-rates`·`comparison`·`format`·`insight`·`display`                                                                                              | 280~370    | C1·C3·C4(12칸)·C5·C6(포맷)·D13      |
+| 3   | `feat/2-return-chart-ui`            | `globals.css` 토큰, `layout.tsx` theme-color, `page.tsx`, 섹션·주석·`ReturnComparison`·`RatesSlot`·`useRateHistory`·카드·변화 값·키·첫 문장·칩·해석·판 안 상태 3종   | 350~420    | C3·C4(전환)·C5(주석)·C6(문장)·C7·C8 |
+| 4   | `feat/2-return-chart-chart`         | `chart-geometry`, 폭·미디어 훅, `ChartBoard`·`ValueReadout`·`ComparisonChart`, `DataTable`, `test-utils` 2개                                                         | 350~430    | C1·C2·C6(표)·C9·C11·C12             |
 
 - 순서: 1 → 2 → 3 → 4, 한 줄. 2·3·4는 앞 PR이 `dev`에 머지된 뒤 최신 `dev`에서 만든다(process "기능 문서 위치").
 - PR3은 판 안 정상 자리에 차트가 아직 없다(빈 자리, 같은 높이). PR4가 채운다. `dev`에만 있고 승격하지 않으므로 사용자에게 보이지 않는다.
