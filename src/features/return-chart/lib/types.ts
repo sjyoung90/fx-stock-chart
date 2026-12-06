@@ -21,3 +21,31 @@ export type RateHistoryResult =
 export type PriceAnchor = { date: IsoDate; price: number };
 
 export type AlignedRate = { rate: number; rateDate: IsoDate };
+
+export type ComparisonRow = {
+  date: IsoDate;
+  price: number;
+  rate: number;
+  rateDate: IsoDate; // date와 다르면 이전 날짜 환율을 쓴 것 (값 줄 주석, 표 "12-24 환율")
+  krwPrice: number;
+  priceIndex: number; // 시작 거래일 = 100
+  rateIndex: number;
+  krwIndex: number;
+};
+
+export type PeriodChanges = {
+  priceReturn: number | null; // 비율(0.05). NUM-4: 분모가 0·없음이면 null
+  fxReturn: number | null;
+  krwReturn: number | null;
+};
+
+export type ComparisonView = {
+  window: DateRange; // 실제 시작 거래일(E3) ~ 끝 거래일
+  rows: ComparisonRow[]; // 1행 이상
+  changes: PeriodChanges;
+};
+
+export type ComparisonState =
+  | { status: "success"; view: ComparisonView }
+  | { status: "empty" } // 200 [] 또는 창 첫 거래일에 맞출 환율 없음 (E5)
+  | { status: "error" };
