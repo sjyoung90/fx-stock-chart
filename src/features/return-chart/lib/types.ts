@@ -52,3 +52,6 @@ export type ComparisonState =
 
 export type Direction = "up" | "down" | "flat";
 export type ChangeDisplay = { text: string; direction: Direction; isMissing: boolean }; // RC-8
+
+export type InsightRule = "1" | "2a" | "2b" | "3a" | "3b" | "4a" | "4b" | "5a" | "5b" | "6";
+export type Insight = { rule: InsightRule; label: string; reason: string };
