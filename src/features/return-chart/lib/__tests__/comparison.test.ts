@@ -125,16 +125,38 @@ describe("buildComparison", () => {
     expect(view?.rows).toHaveLength(3);
   });
 
-  it("시작 주가가 0이면 주가 변동률은 null이다 (NUM-4)", () => {
+  // NUM-4: 지수의 분모가 되는 창 첫 값이 0·음수·비유한이면 Infinity·NaN 행을 만들지 않고 그릴 수 없는 창으로 본다.
+  it.each([
+    ["주가가 0", 0, 1400],
+    ["주가가 음수", -5, 1400],
+    ["주가가 NaN", Number.NaN, 1400],
+    ["주가가 Infinity", Number.POSITIVE_INFINITY, 1400],
+    ["환율이 0", 100, 0],
+    ["환율이 NaN", 100, Number.NaN],
+  ])("창 첫 %s면 null을 돌려준다 (NUM-4)", (_, firstPrice, firstRate) => {
     const prices = [
-      { date: "2025-12-23", price: 0 },
+      { date: "2025-12-23", price: firstPrice },
       { date: "2025-12-29", price: 10 },
+    ];
+    const rates = [
+      { date: "2025-12-23", rate: firstRate },
+      { date: "2025-12-29", rate: 1437.15 },
+    ];
+
+    const view = buildComparison(prices, rates, FULL_RANGE);
+
+    expect(view).toBeNull();
+  });
+
+  it("창 첫 값이 유한 양수면 이후 행 값과 무관하게 뷰를 만든다", () => {
+    const prices = [
+      { date: "2025-12-23", price: 100 },
+      { date: "2025-12-29", price: 0 },
     ];
 
     const view = buildComparison(prices, RATES, FULL_RANGE);
 
-    expect(view?.changes.priceReturn).toBeNull();
-    expect(view?.changes.fxReturn).toBe(1437.15 / 1400 - 1);
+    expect(view?.changes.priceReturn).toBe(-1);
   });
 });
 
@@ -155,6 +177,15 @@ describe("deriveComparisonState", () => {
     const result = { status: "success", points: RATES.slice(1) } as const;
 
     const state = deriveComparisonState(result, PRICES, FULL_RANGE);
+
+    expect(state).toEqual({ status: "empty" });
+  });
+
+  it("창 첫 주가가 0이면 empty다 (NUM-4)", () => {
+    const result = { status: "success", points: RATES } as const;
+    const prices = [{ date: "2025-12-23", price: 0 }];
+
+    const state = deriveComparisonState(result, prices, FULL_RANGE);
 
     expect(state).toEqual({ status: "empty" });
   });

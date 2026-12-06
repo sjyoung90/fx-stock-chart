@@ -16,12 +16,17 @@ export function calculateReturn(start: number, end: number): number | null {
   return end / start - 1;
 }
 
+function isPositiveFinite(value: number) {
+  return Number.isFinite(value) && value > 0;
+}
+
 function toIndex(value: number, start: number) {
   return (value / start) * 100;
 }
 
 /**
- * 기간 창의 날짜별 비교 행과 기간 변동률. 창이 없거나 창 첫 거래일에 맞출 환율이 없으면 null.
+ * 기간 창의 날짜별 비교 행과 기간 변동률. 창이 없거나, 창 첫 거래일에 맞출 환율이 없거나,
+ * 창 첫 주가·환율이 유한 양수가 아니면 null.
  * NUM-3: 원화 환산(price × rate)은 이 함수에서만 한다.
  */
 export function buildComparison(
@@ -40,6 +45,8 @@ export function buildComparison(
   if (!aligned.every((item): item is AlignedRate => item !== null)) return null;
 
   const first = { price: window[0].price, rate: aligned[0].rate };
+  // NUM-4: 첫 값은 모든 지수의 분모다. 유한 양수가 아니면 Infinity·NaN 행 대신 그릴 수 없는 창(→ empty)으로 본다.
+  if (!isPositiveFinite(first.price) || !isPositiveFinite(first.rate)) return null;
   const firstKrwPrice = first.price * first.rate;
   const rows = window.map(({ date, price }, i) => {
     const { rate, rateDate } = aligned[i];
