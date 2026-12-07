@@ -2,6 +2,7 @@ import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { axe } from "jest-axe";
 
+import { fetchUsdKrwRates } from "@/features/return-chart/api/frankfurter";
 import { getSymbolPrices } from "@/features/return-chart/api/price-source";
 import { ECB_RATES } from "@/features/return-chart/lib/__tests__/fixtures/ecb-rates";
 import { DATA_RANGE } from "@/features/return-chart/lib/constants";
@@ -10,6 +11,10 @@ import { getSpokenText } from "@/test-utils/spoken-text";
 
 import { ReturnComparison } from "../return-comparison";
 
+// TEST-7: 재시도는 api 모듈 단위로 모킹한다.
+jest.mock("@/features/return-chart/api/frankfurter", () => ({ fetchUsdKrwRates: jest.fn() }));
+
+const fetchMock = jest.mocked(fetchUsdKrwRates);
 const SUCCESS: RateHistoryResult = { status: "success", points: ECB_RATES };
 const ERROR: RateHistoryResult = { status: "error", reason: "network" };
 const PENDING = () => new Promise<RateHistoryResult>(() => {});
@@ -103,10 +108,12 @@ describe("ReturnComparison", () => {
   });
 
   describe("로딩", () => {
-    it("카드·첫 문장·해석의 값 자리마다 '불러오는 중'이다 (C7)", async () => {
+    it("값 자리마다 '불러오는 중'이고 판 안은 로딩 상태다 (C7)", async () => {
       await renderComparison(PENDING());
 
       expect(getSummary()).toContain("원화 환산 주가는 불러오는 중");
+      expect(screen.getByRole("status")).toHaveAttribute("aria-busy", "true");
+      expect(screen.getByRole("status")).toHaveTextContent("환율을 불러오는 중…");
       expect(
         screen.getByRole("radio", { name: "Halvorsen Robotics HLVR 불러오는 중" }),
       ).toBeChecked();
@@ -153,10 +160,12 @@ describe("ReturnComparison", () => {
   });
 
   describe("실패", () => {
-    it("카드·첫 문장·해석의 값 자리가 '값 없음'이다 (C7, M6)", async () => {
+    it("판 안에 실패 알림과 '다시 시도'가 있고 값 자리는 '값 없음'이다 (C7, M6)", async () => {
       await renderComparison(Promise.resolve(ERROR));
 
       expect(getSummary()).toContain("달러 주가는 값 없음");
+      expect(screen.getByRole("alert")).toHaveTextContent("환율을 불러오지 못했습니다");
+      expect(screen.getByRole("button", { name: "다시 시도" })).toBeInTheDocument();
       expect(screen.getByRole("radio", { name: "Halvorsen Robotics HLVR 값 없음" })).toBeChecked();
       expect(getInsight()).toBe("그래프 해석: 값 없음");
     });
@@ -169,9 +178,11 @@ describe("ReturnComparison", () => {
   });
 
   describe("데이터 없음", () => {
-    it("200 빈 배열이면 값 자리가 '값 없음'이다 (C7, E5)", async () => {
+    it("판 안에 데이터 없음 안내가 있고 버튼은 없다 (C7, E5)", async () => {
       await renderComparison(Promise.resolve({ status: "empty" }));
 
+      expect(screen.getByRole("status")).toHaveTextContent("표시할 환율 데이터가 없습니다");
+      expect(screen.queryByRole("button", { name: "다시 시도" })).not.toBeInTheDocument();
       expect(getSummary()).toContain("원화 환산 주가는 값 없음");
       expect(getInsight()).toBe("그래프 해석: 값 없음");
     });
@@ -184,6 +195,7 @@ describe("ReturnComparison", () => {
 
       await renderComparison(Promise.resolve(lateOnly));
 
+      expect(screen.getByRole("status")).toHaveTextContent("표시할 환율 데이터가 없습니다");
       expect(getSummary()).toContain("원화 환산 주가는 값 없음");
     });
 
@@ -191,6 +203,41 @@ describe("ReturnComparison", () => {
       const { container } = await renderComparison(Promise.resolve({ status: "empty" }));
 
       expect(await axe(container)).toHaveNoViolations();
+    });
+  });
+
+  describe("다시 시도", () => {
+    it("누르면 로딩으로 바뀌고 포커스가 판 안으로 옮겨 간 뒤, 성공하면 정상으로 그린다 (C7)", async () => {
+      const user = userEvent.setup();
+      let resolveRetry: (result: RateHistoryResult) => void = () => {};
+      fetchMock.mockReturnValue(new Promise((resolve) => (resolveRetry = resolve)));
+      await renderComparison(Promise.resolve(ERROR));
+
+      // 클릭이 Suspense를 다시 걸므로 act 안에서 기다린다.
+      await act(async () => user.click(screen.getByRole("button", { name: "다시 시도" })));
+
+      expect(fetchMock).toHaveBeenCalledWith(DATA_RANGE);
+      expect(screen.getByRole("status")).toHaveAttribute("aria-busy", "true");
+      expect(screen.getByRole("status").parentElement).toHaveFocus();
+
+      await act(async () => resolveRetry(SUCCESS));
+
+      expect(screen.queryByRole("status")).not.toBeInTheDocument();
+      expect(screen.getByRole("radio", { name: "Halvorsen Robotics HLVR +28.52%" })).toBeChecked();
+    });
+
+    it("다시 실패하면 실패 알림을 다시 보인다", async () => {
+      const user = userEvent.setup();
+      let resolveRetry: (result: RateHistoryResult) => void = () => {};
+      fetchMock.mockReturnValue(new Promise((resolve) => (resolveRetry = resolve)));
+      await renderComparison(Promise.resolve(ERROR));
+      await act(async () => user.click(screen.getByRole("button", { name: "다시 시도" })));
+
+      await act(async () => resolveRetry({ status: "error", reason: "http" }));
+
+      expect(screen.queryByRole("status")).not.toBeInTheDocument();
+      expect(screen.getByRole("alert")).toHaveTextContent("환율을 불러오지 못했습니다");
+      expect(screen.getByRole("button", { name: "다시 시도" })).toBeInTheDocument();
     });
   });
 });

@@ -1,19 +1,25 @@
 "use client";
 
-import { use, useId, useState } from "react";
+import { use, useId, useRef, useState } from "react";
 
+import { useRateHistory } from "@/features/return-chart/hooks/use-rate-history";
 import { deriveComparisonState } from "@/features/return-chart/lib/comparison";
 import { DATA_RANGE, DEFAULT_PERIOD, DEFAULT_SYMBOL } from "@/features/return-chart/lib/constants";
 import { resolvePeriodRange, selectWindow } from "@/features/return-chart/lib/period-window";
 import type {
+  ComparisonState,
   Period,
   RateHistoryResult,
   SymbolCode,
   SymbolPrices,
 } from "@/features/return-chart/lib/types";
 
+import { BoardLoading } from "./board-loading";
 import { InsightLabel } from "./insight-label";
 import { PeriodChips } from "./period-chips";
+import { RateEmptyState } from "./rate-empty-state";
+import { RateErrorState } from "./rate-error-state";
+import { RatesSlot } from "./rates-slot";
 import { SummarySentence } from "./summary-sentence";
 import { SymbolCards } from "./symbol-cards";
 
@@ -30,8 +36,8 @@ export function ReturnComparison({ pricesPromise, initialRatesPromise }: ReturnC
   const symbols = use(pricesPromise);
   const [symbol, setSymbol] = useState<SymbolCode>(DEFAULT_SYMBOL);
   const [period, setPeriod] = useState<Period>(DEFAULT_PERIOD);
-  // RC-10: 마운트 때 값만 쓴다. "다시 시도"(브라우저 재요청)는 판 안 상태와 함께 다음 PR에서 더한다.
-  const [ratesPromise] = useState(initialRatesPromise);
+  const { ratesPromise, retry } = useRateHistory(initialRatesPromise);
+  const boardBodyRef = useRef<HTMLDivElement>(null);
   const summaryId = useId();
   const insightId = useId();
 
@@ -44,10 +50,18 @@ export function ReturnComparison({ pricesPromise, initialRatesPromise }: ReturnC
     ? { start: windowPoints[0].date, end: windowPoints[windowPoints.length - 1].date }
     : range;
 
+  const deriveState = (result: RateHistoryResult): ComparisonState =>
+    deriveComparisonState(result, points, range);
   const getChanges = (result: RateHistoryResult) => {
-    const state = deriveComparisonState(result, points, range);
+    const state = deriveState(result);
     return state.status === "success" ? state.view.changes : null;
   };
+
+  function handleRetry() {
+    retry();
+    // "다시 시도" 버튼은 로딩으로 바뀌며 사라진다. 포커스를 잃지 않게 판 안으로 옮긴다 (design 8장).
+    boardBodyRef.current?.focus();
+  }
 
   return (
     <>
@@ -70,8 +84,26 @@ export function ReturnComparison({ pricesPromise, initialRatesPromise }: ReturnC
           <PeriodChips selected={period} onSelect={setPeriod} />
           <InsightLabel id={insightId} ratesPromise={ratesPromise} getChanges={getChanges} />
         </div>
-        {/* TODO(#2): 판 안(로딩·실패·데이터 없음, 정상 차트)은 다음 PR들이 채운다. 지금은 같은 높이의 빈 자리 */}
-        <div className="h-[340px] lg:h-[388px]" />
+        <div
+          ref={boardBodyRef}
+          tabIndex={-1}
+          className="focus-visible:outline-foreground rounded-xs focus-visible:outline-2 focus-visible:-outline-offset-2"
+        >
+          <RatesSlot ratesPromise={ratesPromise} fallback={<BoardLoading />}>
+            {(result) => {
+              const state = deriveState(result);
+              switch (state.status) {
+                case "success":
+                  // TODO(#2): PR 4에서 ChartBoard(값 줄 + 차트)로 채운다. 지금은 같은 높이의 빈 자리.
+                  return <div className="h-[340px] lg:h-[388px]" />;
+                case "error":
+                  return <RateErrorState onRetry={handleRetry} />;
+                case "empty":
+                  return <RateEmptyState />;
+              }
+            }}
+          </RatesSlot>
+        </div>
       </div>
     </>
   );
