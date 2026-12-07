@@ -18,6 +18,7 @@ describe("useRateHistory", () => {
     const { result } = renderHook(() => useRateHistory(initial));
 
     expect(result.current.ratesPromise).toBe(initial);
+    expect(result.current.attempt).toBe(0);
   });
 
   it("retry를 부르면 브라우저에서 고정 범위를 다시 요청한 새 Promise로 바꾼다", () => {
@@ -29,6 +30,16 @@ describe("useRateHistory", () => {
 
     expect(fetchMock).toHaveBeenCalledWith(DATA_RANGE);
     expect(result.current.ratesPromise).toBe(retried);
+  });
+
+  it("retry를 부를 때마다 시도 번호가 1씩 늘어난다", () => {
+    fetchMock.mockReturnValue(Promise.resolve(EMPTY));
+    const { result } = renderHook(() => useRateHistory(Promise.resolve(EMPTY)));
+
+    act(() => result.current.retry());
+    act(() => result.current.retry());
+
+    expect(result.current.attempt).toBe(2);
   });
 
   it("다른 initialRatesPromise로 다시 렌더링해도 진행 중인 Promise를 유지한다 (RC-10)", () => {

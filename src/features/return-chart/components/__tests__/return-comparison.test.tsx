@@ -226,16 +226,19 @@ describe("ReturnComparison", () => {
       expect(screen.getByRole("radio", { name: "Halvorsen Robotics HLVR +28.52%" })).toBeChecked();
     });
 
-    it("다시 실패하면 실패 알림을 다시 보인다", async () => {
+    it("다시 실패하면 실패 알림을 새 요소로 다시 그린다", async () => {
       const user = userEvent.setup();
       let resolveRetry: (result: RateHistoryResult) => void = () => {};
       fetchMock.mockReturnValue(new Promise((resolve) => (resolveRetry = resolve)));
       await renderComparison(Promise.resolve(ERROR));
+      const firstAlert = screen.getByRole("alert");
       await act(async () => user.click(screen.getByRole("button", { name: "다시 시도" })));
 
       await act(async () => resolveRetry({ status: "error", reason: "http" }));
 
       expect(screen.queryByRole("status")).not.toBeInTheDocument();
+      // 숨겼던 알림을 다시 보이는 것만으로는 스크린리더가 다시 읽지 않을 수 있다 (PR 3b 리뷰 ❓2)
+      expect(firstAlert).not.toBeInTheDocument();
       expect(screen.getByRole("alert")).toHaveTextContent("환율을 불러오지 못했습니다");
       expect(screen.getByRole("button", { name: "다시 시도" })).toBeInTheDocument();
     });

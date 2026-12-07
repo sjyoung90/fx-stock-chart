@@ -36,7 +36,7 @@ export function ReturnComparison({ pricesPromise, initialRatesPromise }: ReturnC
   const symbols = use(pricesPromise);
   const [symbol, setSymbol] = useState<SymbolCode>(DEFAULT_SYMBOL);
   const [period, setPeriod] = useState<Period>(DEFAULT_PERIOD);
-  const { ratesPromise, retry } = useRateHistory(initialRatesPromise);
+  const { ratesPromise, attempt, retry } = useRateHistory(initialRatesPromise);
   const boardBodyRef = useRef<HTMLDivElement>(null);
   const summaryId = useId();
   const insightId = useId();
@@ -97,7 +97,8 @@ export function ReturnComparison({ pricesPromise, initialRatesPromise }: ReturnC
                   // TODO(#2): PR 4에서 ChartBoard(값 줄 + 차트)로 채운다. 지금은 같은 높이의 빈 자리.
                   return <div className="h-[340px] lg:h-[388px]" />;
                 case "error":
-                  return <RateErrorState onRetry={handleRetry} />;
+                  // 시도마다 새 요소로 그려 다시 실패해도 role="alert"가 새로 들어간다 (design 6-2).
+                  return <RateErrorState key={attempt} onRetry={handleRetry} />;
                 case "empty":
                   return <RateEmptyState />;
               }
