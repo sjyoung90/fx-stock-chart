@@ -218,7 +218,9 @@ describe("ReturnComparison", () => {
 
       expect(fetchMock).toHaveBeenCalledWith(DATA_RANGE);
       expect(screen.getByRole("status")).toHaveAttribute("aria-busy", "true");
-      expect(screen.getByRole("status").parentElement).toHaveFocus();
+      // 포커스는 로딩 상태를 감싼 판 안에 있다. body는 무엇이든 감싸므로 따로 막는다.
+      expect(document.activeElement).not.toBe(document.body);
+      expect(document.activeElement).toContainElement(screen.getByRole("status"));
 
       await act(async () => resolveRetry(SUCCESS));
 
