@@ -87,7 +87,7 @@ export function ReturnComparison({ pricesPromise, initialRatesPromise }: ReturnC
         <div
           ref={boardBodyRef}
           tabIndex={-1}
-          className="focus-visible:outline-foreground rounded-xs focus-visible:outline-2 focus-visible:-outline-offset-2"
+          className="focus-visible:outline-foreground rounded-xs focus-visible:outline-2 focus-visible:outline-offset-2"
         >
           <RatesSlot ratesPromise={ratesPromise} fallback={<BoardLoading />}>
             {(result) => {
