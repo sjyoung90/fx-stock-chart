@@ -24,12 +24,12 @@ export const PERIOD_OPTIONS: readonly { period: Period; months: number; label: s
 export const SERIES_META: readonly {
   key: SeriesKey;
   name: string; // 값 줄
-  subject: string; // 첫 문장 주어
+  subject: string; // 첫 문장 주어 + 조사. 조사는 주어 받침에 따라 정해져 주어와 함께 둔다
   shortName: string; // 선 끝 이름표
 }[] = [
-  { key: "price", name: "달러 주가", subject: "달러 주가", shortName: "달러 주가" },
-  { key: "rate", name: "USD/KRW 환율", subject: "환율", shortName: "환율" },
-  { key: "krw", name: "원화 환산 주가", subject: "원화 환산 주가", shortName: "원화 환산" },
+  { key: "price", name: "달러 주가", subject: "달러 주가는", shortName: "달러 주가" },
+  { key: "rate", name: "USD/KRW 환율", subject: "환율은", shortName: "환율" },
+  { key: "krw", name: "원화 환산 주가", subject: "원화 환산 주가는", shortName: "원화 환산" },
 ];
 
 // D13 ε: 이보다 작은 변동률은 "거의 그대로"로 본다.

@@ -3,17 +3,26 @@
 /*
  * 색은 여기서만 정의한다 (UI-2). 컴포넌트는 토큰 클래스(text-muted, border-line 등)만 쓰고
  * dark: 변형이나 팔레트 색(zinc-*)을 직접 쓰지 않는다.
- * 기능별 색(주가·환율·원화 선, 상승·하락)은 첫 기능의 시안에서 정하고 여기에 더한다.
+ * 값은 F1 시안(docs/features/f1-return-chart/mockup.html "화면 결정" 1절)이 기준이다.
+ * --background를 바꾸면 layout.tsx의 viewport.themeColor도 같이 바꾼다.
  */
 :root {
   /* 스크롤바·기본 폼 UI도 OS 모드를 따른다 */
   color-scheme: light dark;
 
-  --background: #ffffff;
-  --foreground: #171717;
-  --muted: #52525b;
-  --line: #d4d4d8;
-  --skeleton: #f4f4f5;
+  --background: #f4f6f9;
+  --foreground: #14192b;
+  --muted: #4b5568;
+  --line: #d6dbe3;
+  --skeleton: #e6eaf0;
+  /* 차트 판·카드. 바탕 위에 뜬 "근거 판" (시안 B2) */
+  --surface: #ffffff;
+  /* 계열 색은 선·키에만 쓰고 글자에는 쓰지 않는다. 변동률 글자는 rise·fall (시안 M3) */
+  --series-price: #00809a;
+  --series-rate: #a8620a;
+  --series-krw: #6a3fd4;
+  --rise: #d1242f;
+  --fall: #1f5fc4;
 }
 
 @theme inline {
@@ -22,6 +31,12 @@
   --color-muted: var(--muted);
   --color-line: var(--line);
   --color-skeleton: var(--skeleton);
+  --color-surface: var(--surface);
+  --color-series-price: var(--series-price);
+  --color-series-rate: var(--series-rate);
+  --color-series-krw: var(--series-krw);
+  --color-rise: var(--rise);
+  --color-fall: var(--fall);
   /*
    * 웹 글꼴을 받지 않고 시스템 한글 글꼴을 쓴다. fx-dashboard에서 Pretendard 웹 글꼴(한글 서브셋 232KB)이
    * 모바일 LCP를 2.5s 넘게 늘렸다. 기기에 설치돼 있으면 Pretendard를 쓴다.
@@ -33,11 +48,17 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-    --muted: #a1a1aa;
-    --line: #3f3f46;
-    --skeleton: #27272a;
+    --background: #0e131b;
+    --foreground: #e6eaf0;
+    --muted: #a0aab9;
+    --line: #2d3646;
+    --skeleton: #222a37;
+    --surface: #151b25;
+    --series-price: #14a3ae;
+    --series-rate: #cc8f22;
+    --series-krw: #937cf2;
+    --rise: #ff7b72;
+    --fall: #6cb6ff;
   }
 }
 
