@@ -101,6 +101,9 @@ export function ReturnComparison({ pricesPromise, initialRatesPromise }: ReturnC
                   return <RateErrorState key={attempt} onRetry={handleRetry} />;
                 case "empty":
                   return <RateEmptyState />;
+                default:
+                  // 상태가 늘면 여기서 타입 오류가 나 판 안이 빈 칸으로 남지 않는다.
+                  return state satisfies never;
               }
             }}
           </RatesSlot>

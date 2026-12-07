@@ -26,6 +26,8 @@ function SeriesMarker({ series }: { series: SeriesKeyName }) {
       return <rect x="10" y="3" width="8" height="8" strokeWidth="2" className={className} />;
     case "krw":
       return <path d="M14 2L19 7L14 12L9 7Z" strokeWidth="2" className={className} />;
+    default:
+      return series satisfies never;
   }
 }
 
