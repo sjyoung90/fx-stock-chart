@@ -579,7 +579,7 @@ type DataTableProps = { symbol: StockSymbol; period: Period; rows: ComparisonRow
 | 1   | `feat/2-return-chart` (지금 브랜치) | 기능 문서(plan·analysis·mockup·design) + ADR-0004, `types`·`constants`·`date`·`synthetic-series`·`sample-price-data`·`price-source`·`frankfurter`·`get-rate-history` | 270~360    | C4(생성)·C7(검증·분류·수명)·C10              |
 | 2   | `feat/2-return-chart-calc`          | `period-window`·`align-rates`·`comparison`·`format`·`insight`·`display`                                                                                              | 280~370    | C1·C3·C4(12칸)·C5·C6(포맷)·D13               |
 | 3   | `feat/2-return-chart-ui`            | `globals.css` 토큰, `layout.tsx` theme-color, `page.tsx`, 섹션·주석·`ReturnComparison`·`RatesSlot`·카드·변화 값·키·첫 문장·칩·해석 (실측 +643 / −16, 12장)           | 350~420    | C3·C4(전환)·C5(주석)·C6(문장)·C7(값 자리)·C8 |
-| 3b  | `feat/2-return-chart-states`        | 판 안 상태 3종(`BoardLoading`·`RateErrorState`·`RateEmptyState`), `useRateHistory`, 다시 시도·포커스 이동                                                            | 약 150     | C7(판 안·재시도)                             |
+| 3b  | `feat/2-return-chart-states`        | 판 안 상태 3종(`BoardLoading`·`RateErrorState`·`RateEmptyState`), `useRateHistory`, 다시 시도·포커스 이동 (실측 +161 / −6)                                           | 약 150     | C7(판 안·재시도)                             |
 | 4   | `feat/2-return-chart-chart`         | `chart-geometry`, 폭·미디어 훅, `ChartBoard`·`ValueReadout`·`ComparisonChart`, `DataTable`, `test-utils` 2개                                                         | 350~430    | C1·C2·C6(표)·C9·C11·C12                      |
 
 - 순서: 1 → 2 → 3 → 3b → 4, 한 줄. 2·3·3b·4는 앞 PR이 `dev`에 머지된 뒤 최신 `dev`에서 만든다(process "기능 문서 위치").
