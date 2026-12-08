@@ -119,7 +119,7 @@ export function ComparisonChart({
       onPointerLeave={handlePointerLeave}
       onKeyDown={handleKeyDown}
       onBlur={onClear}
-      // 포커스 링은 안쪽: 값 줄 아래선·판 테두리와 겹치지 않게 (시안 7절)
+      // 포커스 링은 안쪽: 값 줄 아래선·판 테두리와 겹치지 않게 (시안 7절). 끌 때 축 글자가 선택되지 않게 한다
       className="focus-visible:outline-foreground relative h-[220px] touch-pan-y rounded-xs select-none focus-visible:outline-2 focus-visible:-outline-offset-2 lg:h-[300px]"
     >
       {/* 폭을 재기 전(서버 렌더)에는 같은 높이의 빈 자리만 둔다 (design 5-8, CLS 없음) */}
