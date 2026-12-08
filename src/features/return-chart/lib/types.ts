@@ -133,5 +133,22 @@ export type ExplanationInput = {
 };
 export type ExplanationPrompt = { instructions: string; input: string };
 
+export type ExplanationPhase =
+  "idle" | "loading" | "streaming" | "completed" | "error" | "cancelled";
+export type ExplanationState = {
+  phase: ExplanationPhase;
+  text: string;
+  mode: LlmMode | null;
+  isTruncated: boolean;
+  errorCode: ExplanationErrorCode | null;
+};
+export type ExplanationAction =
+  | { type: "start" }
+  | { type: "open"; mode: LlmMode | null }
+  | { type: "delta"; text: string }
+  | { type: "done"; isMock: boolean; isTruncated: boolean }
+  | { type: "fail"; code: ExplanationErrorCode }
+  | { type: "cancel" };
+
 export type InsightRule = "1" | "2a" | "2b" | "3a" | "3b" | "4a" | "4b" | "5a" | "5b" | "6";
 export type Insight = { rule: InsightRule; label: string; reason: string };
