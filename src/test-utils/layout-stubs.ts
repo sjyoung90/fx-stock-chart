@@ -3,8 +3,15 @@
  * 각 함수는 원래대로 되돌리는 함수를 돌려준다. afterEach에서 부른다.
  */
 
-/** 모든 요소의 크기를 width × height로 보이게 하고, ResizeObserver가 관찰을 시작하자마자 한 번 알린다. */
-export function stubElementSize(width: number, height = 0): () => void {
+/**
+ * 모든 요소의 크기를 width × height로 보이게 하고, ResizeObserver가 관찰을 시작하자마자 한 번 알린다.
+ * isObserverSilent면 알리지 않는다(브라우저에서 알림이 칠하기 뒤로 밀리는 경우를 흉내 낸다).
+ */
+export function stubElementSize(
+  width: number,
+  height = 0,
+  { isObserverSilent = false } = {},
+): () => void {
   const originalObserver = window.ResizeObserver;
   const rectSpy = jest
     .spyOn(HTMLElement.prototype, "getBoundingClientRect")
@@ -14,7 +21,7 @@ export function stubElementSize(width: number, height = 0): () => void {
     constructor(private readonly callback: ResizeObserverCallback) {}
     observe() {
       // 브라우저도 관찰을 시작하면 현재 크기로 한 번 알린다. 훅은 항목 대신 요소 크기를 읽는다.
-      this.callback([], this);
+      if (!isObserverSilent) this.callback([], this);
     }
     unobserve() {}
     disconnect() {}

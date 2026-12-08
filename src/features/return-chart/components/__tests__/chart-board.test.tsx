@@ -34,7 +34,10 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  restores.splice(0).forEach((restore) => restore());
+  restores
+    .splice(0)
+    .reverse()
+    .forEach((restore) => restore());
 });
 
 function xOf(date: string) {
@@ -85,6 +88,18 @@ describe("ChartBoard", () => {
       expect(compact).not.toHaveTextContent("원화 환산");
       expect(compact).toHaveTextContent("25.11");
       expect(compact).not.toHaveTextContent("25.09");
+    });
+
+    it("ResizeObserver가 알리기 전에도 마운트 직후 그림을 그린다 (종목·기간 전환 때 빈 프레임 없음)", () => {
+      restores
+        .splice(0)
+        .reverse()
+        .forEach((restore) => restore());
+      restores.push(stubElementSize(WIDTH, 300, { isObserverSilent: true }), stubMediaQuery(true));
+
+      const { chart } = renderBoard();
+
+      expect(chart.querySelector("svg")).toHaveAttribute("width", String(WIDTH));
     });
 
     it("차트 설명은 첫 문장과 그래프 해석이다 (design 8장)", () => {
