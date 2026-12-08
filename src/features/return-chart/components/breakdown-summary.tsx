@@ -1,3 +1,4 @@
+import { getBreakdownSummaryParts } from "@/features/return-chart/lib/breakdown-display";
 import type { BreakdownDisplay, RateHistoryResult } from "@/features/return-chart/lib/types";
 
 import { ChangeValue } from "./change-value";
@@ -24,22 +25,18 @@ export function BreakdownSummary({ id, ratesPromise, getBreakdown }: BreakdownSu
           </span>
         }
       >
-        {(result) => {
-          const { symbol, summary } = getBreakdown(result);
-          const name = `${symbol.name}(${symbol.code})`;
-          const sentence = summary.text.slice(name.length);
-          const changes = summary.status === "ready" ? [summary.krw, summary.fxImpact] : [];
-          return (
-            <>
-              <span translate="no">{name}</span>
-              {/* 문구는 표시 모델에서만 정하고, 여기서는 값에 색과 기호만 더한다. */}
-              {sentence.split(/([+−]?[\d,]+\.\d{2}%p?)/).map((part) => {
-                const change = changes.find(({ text }) => text === part);
-                return change ? <ChangeValue key={part} change={change} /> : part;
-              })}
-            </>
-          );
-        }}
+        {(result) =>
+          getBreakdownSummaryParts(getBreakdown(result)).map((part) => {
+            if (part.kind === "value") return <ChangeValue key={part.key} change={part.change} />;
+            if (part.kind === "symbol")
+              return (
+                <span key="symbol" translate="no">
+                  {part.text}
+                </span>
+              );
+            return part.text;
+          })
+        }
       </RatesSlot>
     </p>
   );

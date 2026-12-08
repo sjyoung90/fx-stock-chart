@@ -1,13 +1,19 @@
 import { getSymbolPrices } from "@/features/return-chart/api/price-source";
 
-import { buildBreakdownDisplay } from "../breakdown-display";
+import { buildBreakdownDisplay, getBreakdownSummaryParts } from "../breakdown-display";
 import { buildComparison } from "../comparison";
 import { DATA_RANGE } from "../constants";
 import { resolvePeriodRange } from "../period-window";
-import type { Period, SymbolCode } from "../types";
+import type { BreakdownDisplay, Period, SymbolCode } from "../types";
 import { ECB_RATES } from "./fixtures/ecb-rates";
 
 const SYMBOL = { name: "Halvorsen Robotics", code: "HLVR" } as const;
+
+function joinSummaryParts(display: BreakdownDisplay) {
+  return getBreakdownSummaryParts(display)
+    .map((part) => (part.kind === "value" ? part.change.text : part.text))
+    .join("");
+}
 
 async function sampleDisplay(code: SymbolCode, period: Period) {
   const sample = (await getSymbolPrices(DATA_RANGE)).find(({ symbol }) => symbol.code === code);
@@ -29,6 +35,7 @@ describe("buildBreakdownDisplay", () => {
       fxClause: "added",
       text: "Halvorsen Robotics(HLVR)는 1년 동안 원화로 +28.52% 올랐고, 그중 환율이 +6.52%p를 더했습니다.",
     });
+    expect(joinSummaryParts(display)).toBe(display.summary.text);
     expect(display.rows.map(({ value }) => value.text)).toEqual([
       "+22.00%p",
       "+5.34%p",
@@ -45,6 +52,7 @@ describe("buildBreakdownDisplay", () => {
       fxClause: "deducted",
       text: "Brightmoor Foods(BRMF)는 1개월 동안 원화로 −6.25% 내렸고, 그중 환율이 −4.95%p를 깎았습니다.",
     });
+    expect(joinSummaryParts(display)).toBe(display.summary.text);
     expect(display.rows.map(({ value }) => value.text)).toEqual([
       "−1.30%p",
       "−5.01%p",
@@ -56,6 +64,14 @@ describe("buildBreakdownDisplay", () => {
   it.each([
     [0.01, 0.01496, "up", "added", "원화로 +1.50% 올랐고, 그중 환율이 +0.50%p를 더했습니다."],
     [0.01, 0.01494, "up", "neutral", "원화로 +1.49% 올랐고, 환율 영향은 +0.49%p입니다."],
+    [
+      -0.01,
+      -0.01496,
+      "down",
+      "deducted",
+      "원화로 −1.50% 내렸고, 그중 환율이 −0.50%p를 깎았습니다.",
+    ],
+    [-0.01, -0.01494, "down", "neutral", "원화로 −1.49% 내렸고, 환율 영향은 −0.49%p입니다."],
     [-0.01, 0.00004, "flat", "neutral", "원화 기준으로 변화가 없었고, 환율 영향은 +1.00%p입니다."],
     [
       0.02,
@@ -87,6 +103,9 @@ describe("buildBreakdownDisplay", () => {
         fxClause,
         text: `Halvorsen Robotics(HLVR)는 1개월 동안 ${text}`,
       });
+      expect(joinSummaryParts(display)).toBe(display.summary.text);
+      const values = getBreakdownSummaryParts(display).filter((part) => part.kind === "value");
+      expect(values.map(({ key }) => key)).toEqual(krwClause === "flat" ? ["fx"] : ["krw", "fx"]);
     },
   );
 
@@ -99,6 +118,8 @@ describe("buildBreakdownDisplay", () => {
         status: "missing",
         text: "Halvorsen Robotics(HLVR)의 1년 원화 수익률은 환율이 없어 나눌 수 없습니다.",
       });
+      expect(joinSummaryParts(display)).toBe(display.summary.text);
+      expect(getBreakdownSummaryParts(display).some((part) => part.kind === "value")).toBe(false);
       expect(display.rows.map(({ key }) => key)).toEqual(["price", "rate", "cross", "total"]);
       expect(display.rows.every(({ value }) => value.isMissing)).toBe(true);
       expect(display.rows.slice(0, 2).every(({ detailValue }) => detailValue?.isMissing)).toBe(

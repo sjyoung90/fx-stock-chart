@@ -13,7 +13,7 @@ const CHANGES = { priceReturn: 0.22, fxReturn: 0.053412, krwReturn: 0.285163 };
 const DISPLAY = buildBreakdownDisplay({ symbol: SYMBOL, period: "1y", changes: CHANGES });
 const MISSING = buildBreakdownDisplay({ symbol: SYMBOL, period: "1y", changes: null });
 
-function renderCard(ratesPromise: Promise<RateHistoryResult>) {
+function renderCard(ratesPromise: Promise<RateHistoryResult>, display = DISPLAY) {
   return act(async () =>
     render(
       <BreakdownCard
@@ -21,7 +21,7 @@ function renderCard(ratesPromise: Promise<RateHistoryResult>) {
         period="1y"
         windowRange={WINDOW}
         ratesPromise={ratesPromise}
-        getBreakdown={(result) => (result.status === "success" ? DISPLAY : MISSING)}
+        getBreakdown={(result) => (result.status === "success" ? display : MISSING)}
       />,
     ),
   );
@@ -32,15 +32,22 @@ const READY = Promise.resolve<RateHistoryResult>({
   points: [{ date: WINDOW.start, rate: 1400 }],
 });
 
+function getSummary() {
+  const card = screen.getByRole("region", { name: "원화 수익률 분해" });
+  const summary = within(card).getByText("Halvorsen Robotics(HLVR)").closest("p");
+  if (!summary) throw new Error("카드 요약 문단이 없습니다.");
+  return summary;
+}
+
 describe("BreakdownCard", () => {
   it("정상 값을 받으면 요약과 네 몫을 표시 모델대로 읽는다", async () => {
     await renderCard(READY);
 
     const card = screen.getByRole("region", { name: "원화 수익률 분해" });
-    const summary = within(card).getByText("Halvorsen Robotics(HLVR)").closest("p");
-    if (!summary) throw new Error("카드 요약 문단이 없습니다.");
+    const summary = getSummary();
     expect(summary).toHaveAttribute("id", "summary");
     expect(getSpokenText(summary)).toBe(DISPLAY.summary.text);
+    expect(within(summary).getAllByText("▲")).toHaveLength(2);
     expect(within(summary).getByText("Halvorsen Robotics(HLVR)")).toHaveAttribute(
       "translate",
       "no",
@@ -58,6 +65,29 @@ describe("BreakdownCard", () => {
       .getAllByText("▲")
       .forEach((arrow) => expect(arrow).toHaveAttribute("aria-hidden", "true"));
   });
+
+  it.each([
+    [0.02, 0.012, "+1.20%", "−0.80%p", "상승 폭"],
+    [-0.02, -0.012, "+0.80%p", "−1.20%", "하락 폭"],
+  ])(
+    "주가 %p·원화 %p이면 요약에서 반대 방향의 두 값을 표시한다",
+    async (priceReturn, krwReturn, rise, fall, effect) => {
+      const fxReturn = (1 + krwReturn) / (1 + priceReturn) - 1;
+      const display = buildBreakdownDisplay({
+        symbol: SYMBOL,
+        period: "1y",
+        changes: { priceReturn, fxReturn, krwReturn },
+      });
+
+      await renderCard(READY, display);
+
+      const summary = getSummary();
+      expect(within(summary).getByText(rise)).toContainElement(within(summary).getByText("▲"));
+      expect(within(summary).getByText(fall)).toContainElement(within(summary).getByText("▼"));
+      expect(getSpokenText(summary)).toBe(display.summary.text);
+      expect(getSpokenText(summary)).toContain(`${effect}을 줄였습니다.`);
+    },
+  );
 
   it("환율을 기다리면 기간과 주석을 유지하고 카드 안에 로딩 상태를 표시한다", async () => {
     await renderCard(new Promise(() => {}));
