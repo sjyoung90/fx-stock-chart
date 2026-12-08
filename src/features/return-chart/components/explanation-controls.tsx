@@ -7,8 +7,8 @@ import { ExplanationIcon } from "./explanation-icon";
 
 const buttonClass =
   "focus-visible:outline-foreground inline-flex h-11 touch-manipulation items-center gap-2 rounded-md text-[15px] font-bold focus-visible:outline-2 focus-visible:outline-offset-2";
-export const explanationPrimaryButton = `${buttonClass} bg-foreground text-surface px-[18px] enabled:hover:bg-muted disabled:opacity-60`;
-const secondaryButton = `${buttonClass} border-muted border px-4 hover:bg-skeleton`;
+export const explanationPrimaryButton = `${buttonClass} bg-foreground text-surface px-[18px] enabled:hover:bg-muted disabled:bg-skeleton disabled:text-muted`;
+const secondaryButton = `${buttonClass} border-foreground border-[1.5px] px-4 hover:bg-skeleton`;
 
 type ExplanationControlsProps = {
   control: ExplanationControl;
