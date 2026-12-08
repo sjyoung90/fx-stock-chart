@@ -55,8 +55,8 @@ export function DataTable({ symbol, period, rows }: DataTableProps) {
                 <th
                   key={column}
                   scope="col"
-                  className={`border-line bg-surface text-muted sticky top-0 border-b px-1.5 py-1.5 align-bottom font-semibold lg:px-3 lg:whitespace-nowrap ${
-                    i === 0 ? "text-left font-normal" : "text-right"
+                  className={`border-line bg-surface text-muted sticky top-0 border-b px-1.5 py-1.5 align-bottom lg:px-3 lg:whitespace-nowrap ${
+                    i === 0 ? "text-left font-normal" : "text-right font-semibold"
                   }`}
                 >
                   {column}
