@@ -8,6 +8,7 @@ jest.mock("@/features/return-chart/api/get-rate-history", () => ({ getRateHistor
 
 describe("POST /api/explanation", () => {
   it("POST로 허용된 종목과 기간을 보내면 Mock SSE와 done을 반환한다", async () => {
+    jest.replaceProperty(process, "env", { ...process.env, LLM_MODE: "mock" });
     jest.useFakeTimers();
     jest.mocked(getRateHistory).mockResolvedValue({ status: "success", points: ECB_RATES });
     const request = new Request("http://localhost/api/explanation?mock=normal", {
