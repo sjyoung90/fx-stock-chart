@@ -15,6 +15,20 @@ function respond(open: OpenEvents, requestSignal = new AbortController().signal)
   return createSseResponse(open, { mode: "mock", requestSignal, ...EXPLANATION_TIMEOUTS });
 }
 
+function stallUntilReturn() {
+  const pending = Promise.withResolvers<IteratorResult<ExplanationEvent>>();
+  const next = jest.fn(() => pending.promise);
+  const close = jest.fn(async (): Promise<IteratorResult<ExplanationEvent>> => {
+    const end = { done: true, value: undefined } as const;
+    pending.resolve(end);
+    return end;
+  });
+  const open: OpenEvents = () => ({
+    [Symbol.asyncIterator]: () => ({ next, return: close }),
+  });
+  return { open, next, close };
+}
+
 describe("createSseResponse", () => {
   beforeEach(() => jest.useFakeTimers());
   afterEach(() => jest.useRealTimers());
@@ -126,6 +140,42 @@ describe("createSseResponse", () => {
       expect(jest.getTimerCount()).toBe(0);
     },
   );
+
+  it("두 타임아웃과 요청 취소가 같은 틱에 예정되면 먼저 발생한 종료만 처리한다", async () => {
+    const request = new AbortController();
+    const { open, next, close } = stallUntilReturn();
+    const deadline = EXPLANATION_TIMEOUTS.firstEventTimeoutMs;
+    const response = createSseResponse(open, {
+      mode: "mock",
+      requestSignal: request.signal,
+      firstEventTimeoutMs: deadline,
+      totalTimeoutMs: deadline,
+    });
+    const wire = response.text();
+    setTimeout(() => request.abort(), deadline);
+
+    await jest.advanceTimersByTimeAsync(deadline);
+
+    expect(request.signal.aborted).toBe(true);
+    await expect(wire).resolves.toBe(TIMEOUT);
+    expect(next).toHaveBeenCalledTimes(1);
+    expect(close).toHaveBeenCalledTimes(1);
+    expect(jest.getTimerCount()).toBe(0);
+  });
+
+  it("타임아웃 이벤트를 읽기 전에 본문을 취소하면 반복자를 다시 정리하지 않는다", async () => {
+    const { open, next, close } = stallUntilReturn();
+    const body = respond(open).body;
+    if (!body) throw new Error("응답 본문이 없습니다.");
+
+    await jest.advanceTimersByTimeAsync(EXPLANATION_TIMEOUTS.firstEventTimeoutMs);
+    expect(next).toHaveBeenCalledTimes(1);
+    expect(close).toHaveBeenCalledTimes(1);
+    await body.cancel();
+
+    expect(close).toHaveBeenCalledTimes(1);
+    expect(jest.getTimerCount()).toBe(0);
+  });
 
   it("이미 취소된 요청을 받으면 반복자를 열지 않는다", async () => {
     const request = new AbortController();

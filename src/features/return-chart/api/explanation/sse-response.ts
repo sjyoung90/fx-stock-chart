@@ -53,7 +53,6 @@ export function createSseResponse(
   const stream = new ReadableStream<Uint8Array>({
     start(controller) {
       finish = (event) => {
-        if (isClosed) return;
         stop();
         if (event) controller.enqueue(encoder.encode(encodeSseEvent(event)));
         controller.close();
@@ -65,7 +64,6 @@ export function createSseResponse(
       totalTimer = setTimeout(timeout, totalTimeoutMs);
     },
     async pull(controller) {
-      if (isClosed) return;
       try {
         iterator ??= openEvents(signal)[Symbol.asyncIterator]();
         const { value, done } = await iterator.next();
@@ -81,6 +79,7 @@ export function createSseResponse(
       }
     },
     cancel() {
+      // 닫기 예약 뒤에도 큐에 남은 최종 이벤트를 소비자가 취소할 수 있다.
       if (!isClosed) stop();
     },
   });

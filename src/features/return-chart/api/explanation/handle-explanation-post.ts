@@ -66,6 +66,7 @@ async function readRequest(request: Request) {
   } catch {
     return null;
   } finally {
+    // 본문 정리 실패로 이미 결정된 요청 검증 결과를 바꾸지 않는다.
     void reader.cancel().catch(() => {});
   }
 }
