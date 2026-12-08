@@ -5,6 +5,7 @@ import { deriveComparisonState } from "@/features/return-chart/lib/comparison";
 import { DATA_RANGE } from "@/features/return-chart/lib/constants";
 import { EXPLANATION_ERRORS, toErrorEvent } from "@/features/return-chart/lib/explanation-errors";
 import { buildExplanationInput } from "@/features/return-chart/lib/explanation-input";
+import { buildExplanationPrompt } from "@/features/return-chart/lib/explanation-prompt";
 import { resolvePeriodRange } from "@/features/return-chart/lib/period-window";
 import type {
   ExplanationErrorCode,
@@ -14,6 +15,7 @@ import type {
 
 import { type LlmEnv, resolveLlmConfig } from "./llm-config";
 import { streamMockExplanation } from "./mock-adapter";
+import { streamOpenAiExplanation } from "./openai-adapter";
 import { MAX_REQUEST_BYTES, parseExplanationRequest } from "./parse-request";
 import { createSseResponse, EXPLANATION_TIMEOUTS, type SseResponseOptions } from "./sse-response";
 
@@ -22,6 +24,7 @@ export type ExplanationDeps = {
   loadPrices: () => Promise<SymbolPrices[]>;
   loadRates: () => Promise<RateHistoryResult>;
   streamMock: typeof streamMockExplanation;
+  streamOpenAi: typeof streamOpenAiExplanation;
   timeouts: Pick<SseResponseOptions, "firstEventTimeoutMs" | "totalTimeoutMs">;
 };
 
@@ -31,6 +34,7 @@ export function createDefaultDeps(): ExplanationDeps {
     loadPrices: () => getSymbolPrices(DATA_RANGE),
     loadRates: getRateHistory,
     streamMock: streamMockExplanation,
+    streamOpenAi: streamOpenAiExplanation,
     timeouts: EXPLANATION_TIMEOUTS,
   };
 }
@@ -78,10 +82,7 @@ export async function handleExplanationPost(
   try {
     const selection = await readRequest(request);
     if (!selection) return errorResponse("invalid_request");
-    const { mode, scenario } = resolveLlmConfig(
-      deps.env,
-      new URL(request.url).searchParams.get("mock"),
-    );
+    const config = resolveLlmConfig(deps.env, new URL(request.url).searchParams.get("mock"));
     const [prices, rates] = await Promise.all([deps.loadPrices(), deps.loadRates()]);
     if (rates.status === "error") return errorResponse("rates_unavailable");
     const selected = prices.find(({ symbol }) => symbol.code === selection.symbol);
@@ -97,11 +98,13 @@ export async function handleExplanationPost(
     });
     const input = buildExplanationInput(display, window);
     if (!input) return errorResponse("no_data");
-    return createSseResponse((signal) => deps.streamMock(input, scenario, signal), {
-      ...deps.timeouts,
-      mode,
-      requestSignal: request.signal,
-    });
+    return createSseResponse(
+      (signal) =>
+        config.mode === "openai"
+          ? deps.streamOpenAi(buildExplanationPrompt(input), config, signal)
+          : deps.streamMock(input, config.scenario, signal),
+      { ...deps.timeouts, mode: config.mode, requestSignal: request.signal },
+    );
   } catch {
     return errorResponse("internal");
   }

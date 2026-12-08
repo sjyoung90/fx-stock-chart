@@ -4,6 +4,7 @@ import { ECB_RATES } from "@/features/return-chart/lib/__tests__/fixtures/ecb-ra
 import { buildBreakdownDisplay } from "@/features/return-chart/lib/breakdown-display";
 import { buildComparison } from "@/features/return-chart/lib/comparison";
 import { DATA_RANGE } from "@/features/return-chart/lib/constants";
+import { toErrorEvent } from "@/features/return-chart/lib/explanation-errors";
 import { buildExplanationInput } from "@/features/return-chart/lib/explanation-input";
 import { resolvePeriodRange } from "@/features/return-chart/lib/period-window";
 import type {
@@ -14,6 +15,7 @@ import type {
 } from "@/features/return-chart/lib/types";
 
 import { errorResponse, handleExplanationPost } from "../handle-explanation-post";
+import type { LlmEnv } from "../llm-config";
 import { MAX_REQUEST_BYTES } from "../parse-request";
 import { EXPLANATION_TIMEOUTS } from "../sse-response";
 
@@ -23,13 +25,16 @@ const VALID = JSON.stringify({ symbol: "HLVR", period: "1y" });
 const RATES: RateHistoryResult = { status: "success", points: ECB_RATES };
 const PRICES = getSymbolPrices(DATA_RANGE);
 
-function setup() {
+function setup(env: LlmEnv = { NODE_ENV: "development" }) {
   return {
-    env: { NODE_ENV: "development" },
+    env,
     loadPrices: jest.fn(() => PRICES),
     loadRates: jest.fn<Promise<RateHistoryResult>, []>().mockResolvedValue(RATES),
     streamMock: jest.fn(async function* (): AsyncGenerator<ExplanationEvent, void, undefined> {
       yield { type: "done", isMock: true, isTruncated: false };
+    }),
+    streamOpenAi: jest.fn(async function* (): AsyncGenerator<ExplanationEvent, void, undefined> {
+      yield toErrorEvent("upstream_error");
     }),
     timeouts: EXPLANATION_TIMEOUTS,
   };
@@ -70,9 +75,27 @@ describe("handleExplanationPost", () => {
       expect(response.headers.get("X-LLM-Mode")).toBe("mock");
       expect(expected).toMatchObject({ fxImpact });
       expect(deps.streamMock).toHaveBeenCalledWith(expected, "mid-error", expect.any(AbortSignal));
+      expect(deps.streamOpenAi).not.toHaveBeenCalled();
       expect(wire).toContain("event: done\n");
     },
   );
+
+  it("가드가 열리면 서버 분해 값으로 실제 모드를 시작하고 실패해도 Mock을 호출하지 않는다", async () => {
+    const deps = setup({ NODE_ENV: "development", LLM_MODE: "openai", OPENAI_API_KEY: "dummy" });
+
+    const response = await handleExplanationPost(post(VALID, JSON_HEADER, "?mock=normal"), deps);
+    const wire = await response.text();
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("X-LLM-Mode")).toBe("openai");
+    expect(deps.streamOpenAi).toHaveBeenCalledWith(
+      { instructions: expect.any(String), input: expect.stringContaining("+28.52%") },
+      expect.objectContaining({ apiKey: "dummy", model: "gpt-6-luna", maxOutputTokens: 1200 }),
+      expect.any(AbortSignal),
+    );
+    expect(wire).toContain('event: error\ndata: {"code":"upstream_error"');
+    expect(deps.streamMock).not.toHaveBeenCalled();
+  });
 
   it.each([null, "{", '{"symbol":"HLVR","period":"1y","krwReturn":0.5}', new Uint8Array([0xff])])(
     "잘못된 본문 %p를 받으면 데이터 조회 전에 400을 반환한다",

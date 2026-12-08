@@ -40,4 +40,12 @@ jobs:
         run: pnpm test --ci --coverage
 
       - name: Build
+        env:
+          LLM_MODE: openai
+          OPENAI_API_KEY: sk-test-SENTINEL-f2-bundle-check
         run: pnpm build
+
+      - name: Bundle key check
+        env:
+          BUNDLE_CHECK_SENTINEL: sk-test-SENTINEL-f2-bundle-check
+        run: pnpm check:bundle
