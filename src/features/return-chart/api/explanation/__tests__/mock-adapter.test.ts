@@ -44,6 +44,15 @@ describe("Mock 해설 생성기", () => {
     expect(text).toContain("주가는 샘플 데이터입니다.");
   });
 
+  it("교차항 표시값을 끼워 넣으면 조사가 숫자 대신 용어에 붙는다", () => {
+    const [, explanation] = buildMockExplanation(INPUT).split("\n\n");
+
+    expect(explanation).toContain(`환율 몫(${INPUT.fxPart})과 교차항(${INPUT.crossTerm})의 합`);
+    expect(explanation).toContain(
+      `원화 수익률(${INPUT.krwReturn})에서 주가 수익률(${INPUT.priceReturn})을 뺀 값`,
+    );
+  });
+
   it.each<[MockScenario, boolean, ExplanationEvent | undefined]>([
     ["normal", false, { type: "done", isMock: true, isTruncated: false }],
     ["slow-start", false, { type: "done", isMock: true, isTruncated: false }],
