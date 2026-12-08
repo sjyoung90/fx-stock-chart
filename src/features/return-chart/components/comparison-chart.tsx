@@ -78,9 +78,11 @@ export function ComparisonChart({
   }, [isOpen]);
 
   function selectAt(event: ReactPointerEvent<HTMLDivElement>) {
+    // 폭은 칠하기 전에 재므로 보통 여기서 null이 아니다. 그래도 모르면 0번 날짜로 짐작하지 않는다.
+    if (width === null) return;
     const { left, right } = isWide ? CHART_LAYOUT.wide : CHART_LAYOUT.compact;
     const offsetX = event.clientX - event.currentTarget.getBoundingClientRect().left;
-    const index = findNearestIndex(offsetX, left, (width ?? 0) - left - right, rows.length);
+    const index = findNearestIndex(offsetX, left, width - left - right, rows.length);
     onSelect(index, toSource(event.pointerType));
   }
 
@@ -118,9 +120,9 @@ export function ComparisonChart({
       onKeyDown={handleKeyDown}
       onBlur={onClear}
       // 포커스 링은 안쪽: 값 줄 아래선·판 테두리와 겹치지 않게 (시안 7절)
-      className="focus-visible:outline-foreground relative h-[220px] touch-pan-y rounded-xs focus-visible:outline-2 focus-visible:-outline-offset-2 lg:h-[300px]"
+      className="focus-visible:outline-foreground relative h-[220px] touch-pan-y rounded-xs select-none focus-visible:outline-2 focus-visible:-outline-offset-2 lg:h-[300px]"
     >
-      {/* 폭을 재기 전(서버·첫 렌더)에는 같은 높이의 빈 자리만 둔다 (design 5-8, CLS 없음) */}
+      {/* 폭을 재기 전(서버 렌더)에는 같은 높이의 빈 자리만 둔다 (design 5-8, CLS 없음) */}
       {width !== null && (
         <ChartPlot
           rows={rows}

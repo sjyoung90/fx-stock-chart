@@ -102,6 +102,18 @@ describe("ChartBoard", () => {
       expect(chart.querySelector("svg")).toHaveAttribute("width", String(WIDTH));
     });
 
+    it("모바일 여백(왼쪽 36·오른쪽 16)으로 탭한 자리의 날짜를 고른다", async () => {
+      restores.push(stubMediaQuery(false));
+      const user = userEvent.setup();
+      const { chart } = renderBoard();
+      const index = view.rows.findIndex((row) => row.date === "2026-03-16");
+      const clientX = 36 + (index / (view.rows.length - 1)) * (WIDTH - 36 - 16);
+
+      await user.pointer({ keys: "[TouchA]", target: chart, coords: { clientX } });
+
+      expectReadoutDate("2026-03-16 (월)");
+    });
+
     it("차트 설명은 첫 문장과 그래프 해석이다 (design 8장)", () => {
       const { chart } = renderBoard();
 
