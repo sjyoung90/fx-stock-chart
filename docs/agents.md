@@ -16,27 +16,34 @@ tools: Read, Grep, Glob, Bash, ... # 쓸 수 있는 도구
 
 공통 규칙은 지시문에 복사하지 않고 "이 문서를 먼저 읽어라"로 연결한다. 컨벤션이나 리뷰 규칙을 고치면 모든 에이전트에 바로 반영된다.
 
-| 공통 문서                   | 내용                                                   |
-| --------------------------- | ------------------------------------------------------ |
-| `CLAUDE.md`                 | 모든 작업에 적용되는 규칙 (스택, 명령어, 하지 말 것)   |
-| `docs/process.md`           | 단계(계획→시안→설계→실행→점검→개선), 관문, 브랜치 흐름 |
-| `docs/conventions.md`       | 코드 규칙 (규칙 ID)                                    |
-| `docs/review-guidelines.md` | 리뷰 흐름, 심각도, 체크리스트                          |
-| `docs/adr/`                 | 기술 결정과 이유                                       |
+| 공통 문서                   | 내용                                                                            |
+| --------------------------- | ------------------------------------------------------------------------------- |
+| `AGENTS.md`                 | 모든 작업에 적용되는 규칙 (스택, 명령어, 하지 말 것, 구현 지침). Codex도 읽는다 |
+| `CLAUDE.md`                 | Claude Code 전용: 단계별 에이전트 사용법 (`AGENTS.md`를 import)                 |
+| `docs/process.md`           | 단계(계획→시안→설계→실행→점검→개선), 관문, 브랜치 흐름                          |
+| `docs/conventions.md`       | 코드 규칙 (규칙 ID)                                                             |
+| `docs/review-guidelines.md` | 리뷰 흐름, 심각도, 체크리스트                                                   |
+| `docs/adr/`                 | 기술 결정과 이유                                                                |
 
 ## 한눈에 보기
 
-| 에이전트          | 단계                | 먼저 읽는 문서                                                    | 결과물                           | 핵심 금지 사항                                |
-| ----------------- | ------------------- | ----------------------------------------------------------------- | -------------------------------- | --------------------------------------------- |
-| `fx-planner`      | 1. 계획             | PRD, process, ADR, 이전 회고                                      | `plan.md`, GitHub Issue          | 코드 작성, PRD 밖 기능 추가                   |
-| `fx-analyst`      | 1-2. 분석 (조건부)  | plan, PRD, `src/`, API 실제 응답, 이전 회고                       | `analysis.md`                    | 코드 작성, 설계 결정, plan 직접 수정          |
-| `fx-ui-designer`  | 2. 시안             | plan, PRD, conventions(UI), globals.css, 디자인 스킬 4종          | `mockup.html` (화면 결정 표)     | 구조 결정, `src/` 수정, 외부 리소스 사용      |
-| `fx-designer`     | 3. 설계             | plan, analysis, mockup, PRD, conventions, ADR, Next.js 16 문서    | `design.md`, (필요하면) ADR 초안 | 실제 코드 작성, 시안의 화면 결정 변경         |
-| `fx-frontend-dev` | 4. 실행 + 리뷰 반영 | CLAUDE.md, conventions, review-guidelines, design, mockup         | 커밋, PR, 반영 결과              | 설계 임의 변경, 테스트 삭제, 보호 브랜치 push |
-| `fx-reviewer`     | 5. 점검             | review-guidelines, conventions (**매번 다시 읽음**), plan, design | `review.md`, PR 코멘트           | 코드 수정, 근거 없는 🔴                       |
-| `fx-retro`        | 6. 개선             | 기능 문서 전체, 리뷰 이력                                         | `retro.md`, 개선 제안            | 코드·규칙 문서 직접 수정                      |
+| 에이전트                                | 단계                | 먼저 읽는 문서                                                    | 결과물                           | 핵심 금지 사항                                |
+| --------------------------------------- | ------------------- | ----------------------------------------------------------------- | -------------------------------- | --------------------------------------------- |
+| `fx-planner`                            | 1. 계획             | PRD, process, ADR, 이전 회고                                      | `plan.md`, GitHub Issue          | 코드 작성, PRD 밖 기능 추가                   |
+| `fx-analyst`                            | 1-2. 분석 (조건부)  | plan, PRD, `src/`, API 실제 응답, 이전 회고                       | `analysis.md`                    | 코드 작성, 설계 결정, plan 직접 수정          |
+| `fx-ui-designer`                        | 2. 시안             | plan, PRD, conventions(UI), globals.css, 디자인 스킬 4종          | `mockup.html` (화면 결정 표)     | 구조 결정, `src/` 수정, 외부 리소스 사용      |
+| `fx-designer`                           | 3. 설계             | plan, analysis, mockup, PRD, conventions, ADR, Next.js 16 문서    | `design.md`, (필요하면) ADR 초안 | 실제 코드 작성, 시안의 화면 결정 변경         |
+| Codex (기본) / `fx-frontend-dev` (대체) | 4. 실행 + 리뷰 반영 | AGENTS.md, conventions, design(지시받은 절), screen-decisions     | 커밋, PR, 반영 결과              | 설계 임의 변경, 테스트 삭제, 보호 브랜치 push |
+| `fx-reviewer`                           | 5. 점검             | review-guidelines, conventions (**매번 다시 읽음**), plan, design | `review.md`, PR 코멘트           | 코드 수정, 근거 없는 🔴                       |
+| `fx-retro`                              | 6. 개선             | 기능 문서 전체, 리뷰 이력                                         | `retro.md`, 개선 제안            | 코드·규칙 문서 직접 수정                      |
 
 하루 작업 기록용 에이전트(`/wrap-up`)는 개인 폴더 경로를 담고 있어 로컬 전용이다 (`.gitignore`).
+
+## 모델과 구현 담당 (2026-12-08)
+
+- 모델: `fx-designer`만 Opus, 나머지 단계 에이전트는 Sonnet, 로컬 데일리 리포트는 Haiku (`.claude/agents/*.md`의 `model`).
+- F2부터 실행과 리뷰 반영은 Codex가 `AGENTS.md` "구현 담당 작업 지침"대로 맡는다. `fx-frontend-dev`는 대체다.
+- 읽기 범위와 산출물은 `docs/process.md` "토큰 절약 규칙"을 따른다.
 
 ## 기능 하나가 흘러가는 순서
 

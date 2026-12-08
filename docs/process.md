@@ -39,7 +39,8 @@ docs/features/<기능ID>-<이름>/      # 예: docs/features/f1-return-chart/
   analysis.md  # 1-2. 분석 (조건부)
   mockup.html  # 2. 시안 (화면이 있는 기능만)
   design.md    # 3. 설계
-  review.md    # 5. 점검 (회차별 누적)
+  screen-decisions.md  # 2. 시안의 화면 결정 (텍스트 기준)
+  review-pr<번호>.md   # 5. 점검 (PR마다 한 파일, 회차 누적)
   retro.md     # 6. 개선
 ```
 
@@ -162,6 +163,19 @@ hotfix/xxx ──merge commit──▶ main ──▶ dev   (역방향 반영)
 - 승격 PR 만들기: `gh pr create --base main --head dev --template release.md`
 - GitHub에서 머지 버튼을 누르기 전에 머지 방식을 확인한다. 기본값이 마지막에 쓴 방식으로 바뀌어 있을 수 있다.
 - `main`, `dev`로는 직접 push하지 않는다. GitHub 브랜치 보호와 pre-push hook이 막는다.
+
+## 토큰 절약 규칙
+
+F1에서 에이전트 한 번에 15만~37만 토큰을 썼다. 대부분 큰 문서를 매번 통째로 다시 읽고, 브라우저 확인을 반영 커밋마다 되풀이한 비용이었다. F2부터 아래를 따른다.
+
+1. **화면 결정은 텍스트 파일이 기준이다.** 시안 단계는 `mockup.html`과 함께 `screen-decisions.md`(토큰, 수치, 문구, 상태별 표시, 상호작용, 접근성, 결정 기록)를 만든다. 설계·구현·리뷰는 `screen-decisions.md`를 읽고, `mockup.html`은 눈으로 비교할 때만 연다.
+2. **첫 시안에서 방향 2~3개를 한 파일에 낸다.** 개발자가 한 번에 고르게 해서 시안 반복 횟수를 줄인다. 고른 뒤에는 고른 방향의 칸만 남긴다.
+3. **읽을 절을 지시한다.** 메인 대화는 에이전트에게 읽을 문서와 절을 적어 준다. 에이전트는 지시받은 절과 이 문서·`conventions.md`만 읽는다. `design.md` 전체는 설계 작성과 PR의 첫 리뷰에서만 읽는다.
+4. **리뷰 기록은 PR마다 파일을 나눈다.** `docs/features/<기능>/review-pr<PR번호>.md`. 재리뷰와 반영 결과는 같은 파일에 이어 쓴다. 회고는 `review-pr*.md`를 모아 읽는다.
+5. **브라우저 확인은 PR당 한 번이다.** 첫 구현 때 확인하고, 리뷰 반영 커밋은 테스트로 확인한다. 반영이 화면을 바꾸면 바뀐 칸만 다시 본다.
+6. **모델을 단계에 맞춘다.** 설계(`fx-designer`)만 Opus, 나머지 에이전트는 Sonnet, 데일리 리포트는 Haiku다 (각 에이전트 파일의 `model`).
+7. **메인 대화는 단계마다 새로 시작한다.** 단계 결과가 문서로 남았으면 `/clear`로 새로 시작하고, 다음 단계는 문서에서 이어 간다.
+8. **구현은 Codex가 맡는다.** 실행과 리뷰 반영은 Codex가 `AGENTS.md` "구현 담당 작업 지침"대로 한다. `fx-frontend-dev`는 Codex를 쓸 수 없을 때의 대체다.
 
 ## 에이전트 사용 원칙
 
