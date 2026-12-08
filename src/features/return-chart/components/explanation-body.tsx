@@ -9,6 +9,7 @@ export function ExplanationBody({ state }: { state: ExplanationState }) {
   const end = describeExplanationEnd(state);
   const loading = state.phase === "loading";
   const streaming = state.phase === "streaming";
+  // 조각은 마지막 문단에 이어 붙고 새 문단은 끝에만 생기므로 문단 순번이 유지된다.
   const paragraphs = state.text ? state.text.split("\n\n") : [];
 
   return (
