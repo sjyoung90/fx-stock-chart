@@ -1,4 +1,5 @@
 import {
+  formatAxisTick,
   formatDateWithWeekday,
   formatIndex,
   formatKrw,
@@ -123,6 +124,14 @@ describe("숫자 포맷", () => {
     [128.54, "128.5"],
   ])("지수 %p를 소수 첫째 자리 %s로 보인다", (value, expected) => {
     expect(formatIndex(value)).toBe(expected);
+  });
+
+  it.each([
+    [100, "100"],
+    [95, "95"],
+    [1000, "1,000"],
+  ])("지수 축 눈금 %p를 소수 없이 %s로 보인다", (value, expected) => {
+    expect(formatAxisTick(value)).toBe(expected);
   });
 });
 

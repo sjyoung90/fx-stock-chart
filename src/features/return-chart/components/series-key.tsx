@@ -1,48 +1,23 @@
 import type { SeriesKey as SeriesKeyName } from "@/features/return-chart/lib/types";
 
-// 시안 2절 "선 위계": 굵기·점선·끝 표식 모양으로 색 없이도 구분한다 (UI-3).
-const SERIES_STYLE: Record<
-  SeriesKeyName,
-  { strokeClassName: string; fillClassName: string; width: number; dash?: string }
-> = {
-  price: { strokeClassName: "stroke-series-price", fillClassName: "fill-series-price", width: 2 },
-  rate: {
-    strokeClassName: "stroke-series-rate",
-    fillClassName: "fill-series-rate",
-    width: 2,
-    dash: "6 4",
+import { SERIES_STYLE, SeriesMarker } from "./series-marker";
+
+// 놓이는 곳마다 바깥 여백과 표식 둘레(바탕색)가 다르다. 문장은 페이지 바탕, 값 줄은 판(surface) 위다.
+const PLACEMENT = {
+  sentence: {
+    className: "mr-1.5 mb-1 ml-0.5 inline-block align-middle",
+    ring: "stroke-background",
   },
-  krw: { strokeClassName: "stroke-series-krw", fillClassName: "fill-series-krw", width: 3 },
+  readout: { className: "block", ring: "stroke-surface" },
 };
 
-const MARKER_CLASS_NAME = "stroke-background";
+type SeriesKeyProps = { series: SeriesKeyName; placement: keyof typeof PLACEMENT };
 
-function SeriesMarker({ series }: { series: SeriesKeyName }) {
-  const className = `${SERIES_STYLE[series].fillClassName} ${MARKER_CLASS_NAME}`;
-  switch (series) {
-    case "price":
-      return <circle cx="14" cy="7" r="4" strokeWidth="2" className={className} />;
-    case "rate":
-      return <rect x="10" y="3" width="8" height="8" strokeWidth="2" className={className} />;
-    case "krw":
-      return <path d="M14 2L19 7L14 12L9 7Z" strokeWidth="2" className={className} />;
-    default:
-      return series satisfies never;
-  }
-}
-
-type SeriesKeyProps = { series: SeriesKeyName };
-
-/** 첫 문장 안 범례 키: 선 + 끝 표식 (시안 2절 "문장 안 범례 키"). 장식이라 숨긴다. */
-export function SeriesKey({ series }: SeriesKeyProps) {
+/** 범례 키: 선 + 끝 표식 (시안 2절 "문장 안 범례 키", "값 줄"). 장식이라 숨긴다. */
+export function SeriesKey({ series, placement }: SeriesKeyProps) {
   const { strokeClassName, width, dash } = SERIES_STYLE[series];
   return (
-    <svg
-      width="28"
-      height="14"
-      aria-hidden="true"
-      className="mr-1.5 mb-1 ml-0.5 inline-block align-middle"
-    >
+    <svg width="28" height="14" aria-hidden="true" className={PLACEMENT[placement].className}>
       <line
         x1="1"
         y1="7"
@@ -53,7 +28,7 @@ export function SeriesKey({ series }: SeriesKeyProps) {
         strokeLinecap="round"
         className={strokeClassName}
       />
-      <SeriesMarker series={series} />
+      <SeriesMarker series={series} cx={14} cy={7} ringClassName={PLACEMENT[placement].ring} />
     </svg>
   );
 }

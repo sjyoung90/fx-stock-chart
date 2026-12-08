@@ -25,7 +25,7 @@ export type Readout = {
   dateText: string;
   cells: ReadoutCell[];
   carryNote: string | null; // 이전 날짜 환율을 썼을 때만 (시안 3절 "값 줄")
-  announcement: string; // 시안 6절 "값 줄" 스크린리더 문구
+  announcement: string; // 시안 6절 "값 줄" 스크린리더 문구 + 이전 날짜 환율 주석(있을 때)
 };
 
 export type TableRow = {
@@ -78,12 +78,18 @@ export function buildReadout(row: ComparisonRow): Readout {
     return { key, name, valueText, indexText: `지수 ${formatIndex(index)}` };
   });
   const spokenCells = cells.map((cell) => `${cell.name} ${cell.valueText} ${cell.indexText}`);
+  const carryNote = hasCarriedRate(row) ? `환율은 ${row.rateDate} 값 (그날 환율 없음)` : null;
 
   return {
     dateText: formatDateWithWeekday(row.date),
     cells,
-    carryNote: hasCarriedRate(row) ? `환율은 ${row.rateDate} 값 (그날 환율 없음)` : null,
-    announcement: [formatSpokenDate(row.date), ...spokenCells].join(", "),
+    carryNote,
+    // 보이는 값 줄은 aria-hidden이라 주석도 함께 읽혀야 다른 날 환율임을 안다 (UI-8, design 12장)
+    announcement: [
+      formatSpokenDate(row.date),
+      ...spokenCells,
+      ...(carryNote ? [carryNote] : []),
+    ].join(", "),
   };
 }
 

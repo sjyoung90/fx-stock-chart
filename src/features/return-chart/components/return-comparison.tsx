@@ -15,6 +15,7 @@ import type {
 } from "@/features/return-chart/lib/types";
 
 import { BoardLoading } from "./board-loading";
+import { ChartBoard } from "./chart-board";
 import { InsightLabel } from "./insight-label";
 import { PeriodChips } from "./period-chips";
 import { RateEmptyState } from "./rate-empty-state";
@@ -94,8 +95,15 @@ export function ReturnComparison({ pricesPromise, initialRatesPromise }: ReturnC
               const state = deriveState(result);
               switch (state.status) {
                 case "success":
-                  // TODO(#2): PR 4에서 ChartBoard(값 줄 + 차트)로 채운다. 지금은 같은 높이의 빈 자리.
-                  return <div className="h-[340px] lg:h-[388px]" />;
+                  // 종목·기간이 바뀌면 새로 그려 고른 날짜가 끝 날짜로 돌아간다 (시안 7절)
+                  return (
+                    <ChartBoard
+                      key={`${symbol}-${period}`}
+                      view={state.view}
+                      period={period}
+                      describedBy={`${summaryId} ${insightId}`}
+                    />
+                  );
                 case "error":
                   // 시도마다 새 요소로 그려 다시 실패해도 role="alert"가 새로 들어간다 (design 6-2).
                   return <RateErrorState key={attempt} onRetry={handleRetry} />;

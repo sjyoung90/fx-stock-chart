@@ -109,6 +109,14 @@ describe("buildReadout", () => {
     expect(readout.carryNote).toBe("환율은 2025-12-24 값 (그날 환율 없음)");
     expect(readout.cells[1].valueText).toBe("1,448.24원");
   });
+
+  it("이전 날짜 환율을 썼으면 스크린리더 문구 끝에도 주석을 덧붙인다 (UI-8, design 12장)", () => {
+    const readout = buildReadout(CARRY_ROW);
+
+    expect(readout.announcement).toBe(
+      "2025-12-26 금요일, 달러 주가 $165.20 지수 110.1, USD/KRW 환율 1,448.24원 지수 104.5, 원화 환산 주가 239,249원 지수 115.1, 환율은 2025-12-24 값 (그날 환율 없음)",
+    );
+  });
 });
 
 describe("toTableRow", () => {

@@ -47,7 +47,7 @@ export function SummarySentence({
       {SERIES_META.map(({ key, subject }, i) => (
         <Fragment key={key}>
           <span className="whitespace-nowrap">
-            <SeriesKey series={key} />
+            <SeriesKey series={key} placement="sentence" />
             {subject}{" "}
             <b className="font-bold tracking-[-0.01em] tabular-nums">
               <RatesSlot

@@ -22,6 +22,7 @@ const indexFormatter = new Intl.NumberFormat("ko-KR", {
   minimumFractionDigits: 1,
   maximumFractionDigits: 1,
 });
+const axisTickFormatter = new Intl.NumberFormat("ko-KR", { maximumFractionDigits: 0 });
 
 // 문서·시안 문구와 같은 음수 부호. Intl 기본값은 하이픈(U+002D)이다 (design 질문 4).
 const MINUS_SIGN = "−";
@@ -85,6 +86,11 @@ export function formatKrw(value: number): string {
 /** 122.0 */
 export function formatIndex(value: number): string {
   return indexFormatter.format(value);
+}
+
+/** 지수 축 눈금 100. 눈금 간격이 정수라 소수가 없다 (chart-geometry buildYAxis). */
+export function formatAxisTick(value: number): string {
+  return axisTickFormatter.format(value);
 }
 
 /** 2026-07-28 (화) */
