@@ -4,6 +4,7 @@ import { axe } from "jest-axe";
 import { getRateHistory } from "@/features/return-chart/api/get-rate-history";
 import { ECB_RATES } from "@/features/return-chart/lib/__tests__/fixtures/ecb-rates";
 import type { RateHistoryResult } from "@/features/return-chart/lib/types";
+import { stubElementSize, stubMediaQuery } from "@/test-utils/layout-stubs";
 
 import { ReturnChartSection } from "../return-chart-section";
 
@@ -11,6 +12,15 @@ import { ReturnChartSection } from "../return-chart-section";
 jest.mock("@/features/return-chart/api/get-rate-history", () => ({ getRateHistory: jest.fn() }));
 
 const getRateHistoryMock = jest.mocked(getRateHistory);
+
+// 정상 칸은 차트를 그린다. jsdom에 없는 폭 측정·미디어 쿼리를 PC 배치로 대신한다.
+const restoreLayout: (() => void)[] = [];
+beforeEach(() => {
+  restoreLayout.push(stubElementSize(800, 300), stubMediaQuery(true));
+});
+afterEach(() => {
+  restoreLayout.splice(0).forEach((restore) => restore());
+});
 
 const CASES: { name: string; createPromise: () => Promise<RateHistoryResult> }[] = [
   { name: "성공", createPromise: () => Promise.resolve({ status: "success", points: ECB_RATES }) },

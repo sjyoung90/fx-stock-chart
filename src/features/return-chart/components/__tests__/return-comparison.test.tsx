@@ -7,6 +7,7 @@ import { getSymbolPrices } from "@/features/return-chart/api/price-source";
 import { ECB_RATES } from "@/features/return-chart/lib/__tests__/fixtures/ecb-rates";
 import { DATA_RANGE } from "@/features/return-chart/lib/constants";
 import type { RateHistoryResult } from "@/features/return-chart/lib/types";
+import { stubElementSize, stubMediaQuery } from "@/test-utils/layout-stubs";
 import { getSpokenText } from "@/test-utils/spoken-text";
 
 import { ReturnComparison } from "../return-comparison";
@@ -18,6 +19,15 @@ const fetchMock = jest.mocked(fetchUsdKrwRates);
 const SUCCESS: RateHistoryResult = { status: "success", points: ECB_RATES };
 const ERROR: RateHistoryResult = { status: "error", reason: "network" };
 const PENDING = () => new Promise<RateHistoryResult>(() => {});
+
+// 정상 칸은 차트를 그린다. jsdom에 없는 폭 측정·미디어 쿼리를 PC 배치로 대신한다.
+const restoreLayout: (() => void)[] = [];
+beforeEach(() => {
+  restoreLayout.push(stubElementSize(800, 300), stubMediaQuery(true));
+});
+afterEach(() => {
+  restoreLayout.splice(0).forEach((restore) => restore());
+});
 
 function renderComparison(ratesPromise: Promise<RateHistoryResult>) {
   // use()가 풀린 뒤까지 기다린다. act 밖에서 풀리면 React가 다시 그리지 않는다.
@@ -98,6 +108,17 @@ describe("ReturnComparison", () => {
         /달러 주가는 −12\.00%, 환율은 \+5\.34%, 원화 환산 주가는 −7\.30%/,
       );
       expect(getInsight()).toMatch(/^그래프 해석: 환율이 손실을 줄임\./);
+    });
+
+    it("판 안에 값 줄과 차트를 그리고, 차트 설명으로 첫 문장과 그래프 해석을 읽는다 (C1, design 8장)", async () => {
+      await renderComparison(Promise.resolve(SUCCESS));
+
+      const chart = screen.getByRole("group", { name: "비교 차트, 좌우 화살표로 날짜 이동" });
+      expect(screen.getByText("2026-07-28 (화)")).toBeInTheDocument();
+      // 설명 계산은 인라인 요소 사이에 공백을 넣어 글자 단위 비교 대신 두 문단의 순서를 본다
+      expect(chart).toHaveAccessibleDescription(
+        /^1년간 \(2025-07-28 ~ 2026-07-28\) .* 움직였습니다\. 그래프 해석 ?: 환율이 수익을 키움/,
+      );
     });
 
     it("접근성 위반이 없다", async () => {
