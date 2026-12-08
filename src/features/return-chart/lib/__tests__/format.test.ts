@@ -5,14 +5,37 @@ import {
   formatKrw,
   formatMonthDay,
   formatPercent,
+  formatPointTick,
   formatRate,
   formatSpokenDate,
   formatUsd,
   toChangeDisplay,
   toDisplayedHundredths,
+  toPointChangeDisplay,
 } from "../format";
 
 const MINUS = "−";
+
+describe("%p 표시", () => {
+  it.each([
+    [0.0534, "+5.34%p", "up"],
+    [-0.049477, "−4.95%p", "down"],
+    [0.00004, "0.00%p", "flat"],
+    [null, "–", "flat"],
+  ])("비율이 %p이면 %s와 방향을 반환한다", (ratio, expected, direction) => {
+    const change = toPointChangeDisplay(ratio);
+
+    expect(change).toEqual({ text: expected, direction, isMissing: ratio === null });
+  });
+
+  it.each([
+    [-8, "−8"],
+    [0, "0"],
+    [30, "30"],
+  ])("눈금이 %p이면 %s로 표시한다", (value, expected) => {
+    expect(formatPointTick(value)).toBe(expected);
+  });
+});
 
 describe("formatPercent", () => {
   it.each([

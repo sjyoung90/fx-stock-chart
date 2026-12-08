@@ -3,10 +3,12 @@
 import { use, useId, useRef, useState } from "react";
 
 import { useRateHistory } from "@/features/return-chart/hooks/use-rate-history";
+import { buildBreakdownDisplay } from "@/features/return-chart/lib/breakdown-display";
 import { deriveComparisonState } from "@/features/return-chart/lib/comparison";
 import { DATA_RANGE, DEFAULT_PERIOD, DEFAULT_SYMBOL } from "@/features/return-chart/lib/constants";
 import { resolvePeriodRange, selectWindow } from "@/features/return-chart/lib/period-window";
 import type {
+  BreakdownDisplay,
   ComparisonState,
   Period,
   RateHistoryResult,
@@ -15,6 +17,7 @@ import type {
 } from "@/features/return-chart/lib/types";
 
 import { BoardLoading } from "./board-loading";
+import { BreakdownCard } from "./breakdown-card";
 import { ChartBoard } from "./chart-board";
 import { DataTable } from "./data-table";
 import { InsightLabel } from "./insight-label";
@@ -22,7 +25,6 @@ import { PeriodChips } from "./period-chips";
 import { RateEmptyState } from "./rate-empty-state";
 import { RateErrorState } from "./rate-error-state";
 import { RatesSlot } from "./rates-slot";
-import { SummarySentence } from "./summary-sentence";
 import { SymbolCards } from "./symbol-cards";
 
 type ReturnComparisonProps = {
@@ -31,7 +33,7 @@ type ReturnComparisonProps = {
 };
 
 /**
- * 종목·기간 상태를 들고 카드·첫 문장·칩·해석·판을 조합한다 (design 3장).
+ * 종목·기간 상태를 들고 분해 카드·칩·해석·판을 조합한다 (design 3장).
  * 종목·기간을 바꾸면 요청 없이 받은 환율로 다시 계산한다.
  */
 export function ReturnComparison({ pricesPromise, initialRatesPromise }: ReturnComparisonProps) {
@@ -47,7 +49,7 @@ export function ReturnComparison({ pricesPromise, initialRatesPromise }: ReturnC
   const selected = symbols.find((item) => item.symbol.code === symbol) ?? symbols[0];
   const { points } = selected;
   const range = resolvePeriodRange(period, DATA_RANGE.end);
-  // 첫 문장 날짜 괄호는 환율 없이 주가 거래일로 정한다 (E3). 창이 없으면 달력 범위를 보인다.
+  // 분해 카드 날짜는 환율 없이 주가 거래일로 정한다 (E3). 창이 없으면 달력 범위를 보인다.
   const windowPoints = selectWindow(points, range);
   const windowRange = windowPoints
     ? { start: windowPoints[0].date, end: windowPoints[windowPoints.length - 1].date }
@@ -59,6 +61,8 @@ export function ReturnComparison({ pricesPromise, initialRatesPromise }: ReturnC
     const state = deriveState(result);
     return state.status === "success" ? state.view.changes : null;
   };
+  const getBreakdown = (result: RateHistoryResult): BreakdownDisplay =>
+    buildBreakdownDisplay({ symbol: selected.symbol, period, changes: getChanges(result) });
 
   function handleRetry() {
     retry();
@@ -75,13 +79,15 @@ export function ReturnComparison({ pricesPromise, initialRatesPromise }: ReturnC
         ratesPromise={ratesPromise}
         onSelect={setSymbol}
       />
-      <SummarySentence
-        id={summaryId}
-        period={period}
-        windowRange={windowRange}
-        ratesPromise={ratesPromise}
-        getChanges={getChanges}
-      />
+      <div className="mt-6">
+        <BreakdownCard
+          summaryId={summaryId}
+          period={period}
+          windowRange={windowRange}
+          ratesPromise={ratesPromise}
+          getBreakdown={getBreakdown}
+        />
+      </div>
       <div className="border-line bg-surface -mx-4 mt-6 border-y px-4 py-1 lg:mx-0 lg:rounded-[10px] lg:border-x lg:px-5 lg:pb-2">
         <div className="pb-3 lg:flex lg:min-h-[52px] lg:flex-wrap lg:items-center lg:justify-between lg:gap-x-6 lg:gap-y-1 lg:pb-2">
           <PeriodChips selected={period} onSelect={setPeriod} />

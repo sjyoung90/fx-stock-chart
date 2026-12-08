@@ -12,7 +12,9 @@ describe("SourceNotes", () => {
     expect(screen.getByText("가상 종목(가상 회사명·티커)의 합성 데이터")).toBeInTheDocument();
     expect(screen.getByText("ECB 기준환율, Frankfurter 경유")).toBeInTheDocument();
     expect(screen.getByText("2026-07-28")).toBeInTheDocument();
-    expect(screen.getByText("지수·변동률·그래프 해석은 이 서비스가 계산함")).toBeInTheDocument();
+    expect(
+      screen.getByText("지수·변동률·분해·그래프 해석은 이 서비스가 계산함"),
+    ).toBeInTheDocument();
     expect(
       screen.getByText(
         /약 6시간 차이가 있습니다\. 주가 날짜마다 그날이나 그 이전의 가장 최근 환율/,

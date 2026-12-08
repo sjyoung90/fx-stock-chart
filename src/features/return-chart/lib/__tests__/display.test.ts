@@ -1,7 +1,5 @@
-import { buildReadout, buildSummaryItems, getPeriodLabel, toTableRow } from "../display";
+import { buildReadout, getPeriodLabel, toTableRow } from "../display";
 import type { ComparisonRow } from "../types";
-
-const MINUS = "−";
 
 // 시안 6절 "값 줄" 스크린리더 문구 예의 값
 const END_ROW: ComparisonRow = {
@@ -35,47 +33,6 @@ describe("getPeriodLabel", () => {
     ["1y", "1년"],
   ] as const)("%s는 %s다", (period, label) => {
     expect(getPeriodLabel(period)).toBe(label);
-  });
-});
-
-describe("buildSummaryItems", () => {
-  it("계열 3개를 달러 주가 → 환율 → 원화 환산 주가 순서로 조사까지 붙은 문장 주어와 함께 만든다", () => {
-    const items = buildSummaryItems({ priceReturn: 0.22, fxReturn: 0.0534, krwReturn: 0.2852 });
-
-    expect(items).toEqual([
-      {
-        key: "price",
-        subject: "달러 주가는",
-        change: { text: "+22.00%", direction: "up", isMissing: false },
-      },
-      {
-        key: "rate",
-        subject: "환율은",
-        change: { text: "+5.34%", direction: "up", isMissing: false },
-      },
-      {
-        key: "krw",
-        subject: "원화 환산 주가는",
-        change: { text: "+28.52%", direction: "up", isMissing: false },
-      },
-    ]);
-  });
-
-  it("변동률마다 따로 포맷하고 값이 없는 것만 값 없음이다", () => {
-    const items = buildSummaryItems({ priceReturn: -0.12, fxReturn: null, krwReturn: 0 });
-
-    expect(items.map((item) => item.change)).toEqual([
-      { text: `${MINUS}12.00%`, direction: "down", isMissing: false },
-      { text: "–", direction: "flat", isMissing: true },
-      { text: "0.00%", direction: "flat", isMissing: false },
-    ]);
-  });
-
-  it("변동률이 없으면(실패·데이터 없음) 세 값 모두 값 없음이다 (M6)", () => {
-    const items = buildSummaryItems(null);
-
-    expect(items.map((item) => item.key)).toEqual(["price", "rate", "krw"]);
-    expect(items.every((item) => item.change.isMissing)).toBe(true);
   });
 });
 

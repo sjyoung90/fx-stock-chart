@@ -45,7 +45,9 @@ describe("ReturnChartSection", () => {
       expect(screen.getByText("샘플 데이터 · 실제 시세 아님")).toBeInTheDocument();
       expect(screen.getByText("ECB 기준환율, Frankfurter 경유")).toBeInTheDocument();
       expect(screen.getByText("2026-07-28")).toBeInTheDocument();
-      expect(screen.getByText("지수·변동률·그래프 해석은 이 서비스가 계산함")).toBeInTheDocument();
+      expect(
+        screen.getByText("지수·변동률·분해·그래프 해석은 이 서비스가 계산함"),
+      ).toBeInTheDocument();
       expect(screen.getByRole("radiogroup")).toBeInTheDocument();
     },
   );

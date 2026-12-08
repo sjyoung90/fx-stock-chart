@@ -7,18 +7,8 @@ import {
   formatRate,
   formatSpokenDate,
   formatUsd,
-  toChangeDisplay,
 } from "./format";
-import type {
-  ChangeDisplay,
-  ComparisonRow,
-  IsoDate,
-  Period,
-  PeriodChanges,
-  SeriesKey,
-} from "./types";
-
-export type SummaryItem = { key: SeriesKey; subject: string; change: ChangeDisplay };
+import type { ComparisonRow, IsoDate, Period, SeriesKey } from "./types";
 
 export type ReadoutCell = { key: SeriesKey; name: string; valueText: string; indexText: string };
 export type Readout = {
@@ -36,24 +26,9 @@ export type TableRow = {
   krwPrice: string;
 };
 
-const CHANGE_FIELD: Record<SeriesKey, keyof PeriodChanges> = {
-  price: "priceReturn",
-  rate: "fxReturn",
-  krw: "krwReturn",
-};
-
 /** 1개월 · 3개월 · 6개월 · 1년 */
 export function getPeriodLabel(period: Period): string {
   return PERIOD_DETAILS[period].label;
-}
-
-/** 첫 문장의 계열 3개. 변동률이 없으면(실패·데이터 없음) 세 값 모두 값 없음 (M6). */
-export function buildSummaryItems(changes: PeriodChanges | null): SummaryItem[] {
-  return SERIES_META.map(({ key, subject }) => ({
-    key,
-    subject,
-    change: toChangeDisplay(changes ? changes[CHANGE_FIELD[key]] : null),
-  }));
 }
 
 function describeSeriesValue(row: ComparisonRow, key: SeriesKey) {

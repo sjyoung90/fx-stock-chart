@@ -243,7 +243,7 @@ export type BreakdownRow = {
 };
 
 export type KrwClause = "up" | "down" | "flat";
-export type FxClause = "added" | "deducted" | "neutral";
+export type FxClause = "added" | "deducted" | "reducedGain" | "reducedLoss" | "neutral";
 export type BreakdownSummary =
   | {
       status: "ready";
@@ -1021,5 +1021,6 @@ MOCK_SCENARIO=normal
 
 ### 구현 중 변경
 
-| 날짜 | 절  | 변경 | 이유 | 승인 |
-| ---- | --- | ---- | ---- | ---- |
+| 날짜       | 절  | 변경                                          | 이유                                                      | 승인        |
+| ---------- | --- | --------------------------------------------- | --------------------------------------------------------- | ----------- |
+| 2026-12-08 | 5-1 | `FxClause`에 `reducedGain`·`reducedLoss` 추가 | 5-2절과 화면 결정 3장의 반대 방향 두 경우를 타입으로 표현 | 개발자 승인 |
