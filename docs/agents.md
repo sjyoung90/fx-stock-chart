@@ -57,7 +57,7 @@ tools: Read, Grep, Glob, Bash, ... # 쓸 수 있는 도구
   fx-reviewer ──▶ review.md 1회차
       ⇅ (1회차에 🔴·🟡가 있을 때만 재리뷰, 최대 2회, R1)
   fx-frontend-dev ──▶ 반영 커밋, 반영 결과 표
-  [개발자 최종 확인 + VoiceOver(마지막 PR)] ──▶ dev에 squash merge ──▶ main (merge commit)
+  [개발자 최종 확인] ──▶ dev에 squash merge ──▶ main (merge commit)
   fx-retro ──▶ retro.md, 개선 제안 ──▶ [개발자가 제안별 승인]
 
 ```
@@ -72,7 +72,7 @@ tools: Read, Grep, Glob, Bash, ... # 쓸 수 있는 도구
 - **도구**: Read, Grep, Glob, Write, Edit, Bash (`gh issue create`)
 - **하는 일**: PRD의 확정된 기능을 범위(하는 것, 하지 않는 것), 완료 조건과 검증 방법, 작업 목록, 위험, 질문으로 정리한다. 이슈를 만들고 번호를 `plan.md`에 적는다.
 - **멈추는 경우**: PRD가 승인되지 않았을 때
-- **추가로 정하는 것**: 분석을 따로 둘지(R2), 위험별 처리 단계(G5), 개발자 직접 확인 항목(G12). PR 분할은 필요 여부만(G10).
+- **추가로 정하는 것**: 분석을 따로 둘지(R2), 위험별 처리 단계(G5), 개발자 직접 확인 항목(별도 이슈, 머지 조건 아님). PR 분할은 필요 여부만(G10).
 - **하지 말 것**: 코드 작성, 기술 선택(설계의 일), 추측으로 빈칸 채우기
 
 ### `fx-analyst` (분석, 조건부)
