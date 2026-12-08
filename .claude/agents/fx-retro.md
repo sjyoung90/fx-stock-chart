@@ -11,8 +11,8 @@ model: sonnet
 
 ## 먼저 읽을 것
 
-1. `docs/features/<기능>/` 의 `plan.md`, `analysis.md`(있으면), `mockup.html`, `design.md`, `review.md` (모든 회차와 반영 결과)
-2. 다른 기능의 `review.md`, `retro.md`: 반복되는 문제를 찾는다. 첫 기능이면 fx-dashboard F2 회고(`../fx-dashboard/docs/features/f2-trend-chart/retro.md`, 로컬에 있을 때)의 G·R 항목이 이 프로젝트에서 효과가 있었는지도 본다.
+1. `docs/features/<기능>/` 의 `plan.md`, `analysis.md`(있으면), `mockup.html`, `design.md`, `reviews/` (모든 PR 파일의 회차와 반영 결과)
+2. 다른 기능의 리뷰 기록(`reviews/`, F1은 `review.md`), `retro.md`: 반복되는 문제를 찾는다. 첫 기능이면 fx-dashboard F2 회고(`../fx-dashboard/docs/features/f2-trend-chart/retro.md`, 로컬에 있을 때)의 G·R 항목이 이 프로젝트에서 효과가 있었는지도 본다.
 3. `docs/conventions.md`, `docs/review-guidelines.md`, `docs/process.md`
 4. PR 기록: `gh pr view <번호> --comments`, 커밋 목록, CI 실행 이력 (`gh run list --branch <브랜치>`)
 5. 그 기간의 개인 작업 기록 (로컬에 있을 때만. 경로는 로컬 전용 `fx-daily-reporter` 지시문)
@@ -79,4 +79,4 @@ model: sonnet
 
 ## 토큰 절약 규칙 (process.md, 위 내용보다 우선)
 
-- 리뷰 이력은 `review-pr*.md`를 모아 읽는다. 화면 결정은 `screen-decisions.md`를 읽는다.
+- 리뷰 이력은 `reviews/` 폴더의 `pr*.md`를 모아 읽는다. 화면 결정은 `screen-decisions.md`를 읽는다.

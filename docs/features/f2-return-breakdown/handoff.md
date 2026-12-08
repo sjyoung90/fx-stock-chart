@@ -53,7 +53,7 @@ design 9-2절 표대로 5개를 순서대로 한다. 각 PR은 최신 `dev`에�
 5. 브라우저 확인은 PR당 한 번(design 9-4의 해당 PR 행).
 6. PR 본문: `.github/pull_request_template.md`, 첫 줄 "⚠️ 리뷰 완료 전 머지 금지".
 7. 설계와 다르게 해야 하면 멈추고 보고한다. 승인되면 `design.md` 12장 "구현 중 변경"과 본문 절을 같은 커밋에서 고친다.
-8. 리뷰는 `docs/features/f2-return-breakdown/review-pr<PR번호>.md`에 남는다. 최신 회차의 코멘트마다 반영·반영 안 함(근거)·이슈 분리로 답하고 "반영 결과" 표를 더한다.
+8. 리뷰는 `docs/features/f2-return-breakdown/reviews/pr<PR번호>.md`에 남는다. 최신 회차의 코멘트마다 반영·반영 안 함(근거)·이슈 분리로 답하고 "반영 결과" 표를 더한다.
 
 ## 5. 개발자가 직접 할 것
 

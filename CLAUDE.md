@@ -15,7 +15,7 @@
 | 시안 | `fx-ui-designer` (화면이 있는 기능)                    | `mockup.html`, `screen-decisions.md`         |
 | 설계 | `fx-designer`                                          | `design.md` (구조·상태·계약·테스트)          |
 | 실행 | Codex (`AGENTS.md` 구현 지침). 대체: `fx-frontend-dev` | 브랜치, 커밋, PR                             |
-| 점검 | `fx-reviewer` → 반영은 Codex                           | `review-pr<번호>.md`, PR 코멘트, 반영 커밋   |
+| 점검 | `fx-reviewer` → 반영은 Codex                           | `reviews/pr<번호>.md`, PR 코멘트, 반영 커밋  |
 | 개선 | `fx-retro`                                             | `retro.md`, 규칙·프로세스 개선 제안          |
 
 - 계획, 분석, 시안, 설계가 끝나면 개발자 승인을 받기 전에 다음 단계로 넘어가지 않는다. 시안은 승인된 `plan.md`를, 설계는 승인된 시안을 입력으로 한다. 시안과 설계가 모두 승인되기 전에는 구현(`lib/`·`api/` 포함)을 시작하지 않는다.

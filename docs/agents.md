@@ -34,7 +34,7 @@ tools: Read, Grep, Glob, Bash, ... # 쓸 수 있는 도구
 | `fx-ui-designer`                        | 2. 시안             | plan, PRD, conventions(UI), globals.css, 디자인 스킬 4종          | `mockup.html` (화면 결정 표)     | 구조 결정, `src/` 수정, 외부 리소스 사용      |
 | `fx-designer`                           | 3. 설계             | plan, analysis, mockup, PRD, conventions, ADR, Next.js 16 문서    | `design.md`, (필요하면) ADR 초안 | 실제 코드 작성, 시안의 화면 결정 변경         |
 | Codex (기본) / `fx-frontend-dev` (대체) | 4. 실행 + 리뷰 반영 | AGENTS.md, conventions, design(지시받은 절), screen-decisions     | 커밋, PR, 반영 결과              | 설계 임의 변경, 테스트 삭제, 보호 브랜치 push |
-| `fx-reviewer`                           | 5. 점검             | review-guidelines, conventions (**매번 다시 읽음**), plan, design | `review.md`, PR 코멘트           | 코드 수정, 근거 없는 🔴                       |
+| `fx-reviewer`                           | 5. 점검             | review-guidelines, conventions (**매번 다시 읽음**), plan, design | `reviews/pr<번호>.md`, PR 코멘트 | 코드 수정, 근거 없는 🔴                       |
 | `fx-retro`                              | 6. 개선             | 기능 문서 전체, 리뷰 이력                                         | `retro.md`, 개선 제안            | 코드·규칙 문서 직접 수정                      |
 
 하루 작업 기록용 에이전트(`/wrap-up`)는 개인 폴더 경로를 담고 있어 로컬 전용이다 (`.gitignore`).
@@ -54,7 +54,7 @@ tools: Read, Grep, Glob, Bash, ... # 쓸 수 있는 도구
   fx-ui-designer ──▶ mockup.html (화면 결정) ──▶ [개발자 시안 승인]   (화면이 있는 기능만)
   fx-designer ──▶ design.md ──▶ [개발자 승인]
   fx-frontend-dev ──▶ feat/n-... 브랜치, PR (base: dev) ──▶ CI 통과
-  fx-reviewer ──▶ review.md 1회차
+  fx-reviewer ──▶ reviews/pr<번호>.md 1회차
       ⇅ (1회차에 🔴·🟡가 있을 때만 재리뷰, 최대 2회, R1)
   fx-frontend-dev ──▶ 반영 커밋, 반영 결과 표
   [개발자 최종 확인] ──▶ dev에 squash merge ──▶ main (merge commit)
@@ -107,15 +107,15 @@ tools: Read, Grep, Glob, Bash, ... # 쓸 수 있는 도구
 - **도구**: Read, Grep, Glob, Write, Edit, Bash
 - **하는 일**:
   - 구현: 기능 브랜치(계획 승인 때 생성)에서 타입 → `lib/`(테스트 먼저) → `api/` → 컴포넌트(jest-axe 포함) → 페이지 → 검사 → 셀프 리뷰 → `dev`로 PR
-  - 리뷰 반영: 코멘트마다 반영, 반영 안 함(근거), 이슈 분리 중 하나로 답한다. `review.md`에 반영 결과 표를 쓰고 PR 본문을 코드와 맞춘다(G7).
+  - 리뷰 반영: 코멘트마다 반영, 반영 안 함(근거), 이슈 분리 중 하나로 답한다. `reviews/pr<번호>.md`에 반영 결과 표를 쓰고 PR 본문을 코드와 맞춘다(G7).
 - **멈추는 경우**: 설계대로 안 될 때, 설계에 없는 라이브러리가 필요할 때, 테스트를 지워야 할 것 같을 때, 리뷰가 설계 변경을 요구할 때
 - **하지 말 것**: 범위 밖 기능·리팩터링, `any`·`@ts-ignore`, 테스트 삭제·skip, `main`·`dev` 직접 push
 
 ### `fx-reviewer` (점검)
 
 - **부를 때**: "PR 리뷰해줘", "F1 점검", 반영 후 재리뷰
-- **도구**: Read, Grep, Glob, Bash (`gh pr diff`, 테스트 실행), Write·Edit (`review.md`만)
-- **하는 일**: 리뷰 규칙과 컨벤션을 **매번 다시 읽고**, 체크리스트 전체와 완료 조건별 검증 위치를 확인한다. `review.md`에는 걸린 항목만 적고(R6) PR에 요약 코멘트를 남긴다. 1회차에 🔴·🟡가 없으면 재리뷰하지 않는다(R1).
+- **도구**: Read, Grep, Glob, Bash (`gh pr diff`, 테스트 실행), Write·Edit (`reviews/pr<번호>.md`만)
+- **하는 일**: 리뷰 규칙과 컨벤션을 **매번 다시 읽고**, 체크리스트 전체와 완료 조건별 검증 위치를 확인한다. `reviews/pr<번호>.md`에는 걸린 항목만 적고(R6) PR에 요약 코멘트를 남긴다. 1회차에 🔴·🟡가 없으면 재리뷰하지 않는다(R1).
 - **멈추는 경우**: CI가 실패 중일 때
 - **하지 말 것**: 소스 코드 수정, 근거(규칙 ID, 완료 조건, 설계) 없는 지적, 추측으로 🔴 붙이기
 
