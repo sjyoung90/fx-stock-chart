@@ -1,6 +1,13 @@
 import { PERIOD_OPTIONS } from "@/features/return-chart/lib/constants";
 import type { Period } from "@/features/return-chart/lib/types";
 
+// 선택 = 채움 + 굵기 + aria-pressed (UI-3). 고대비(forced-colors)에서는 채움이 지워져 굵기만 남으므로
+// 선택 항목 시스템 색(Highlight)으로 직접 채운다.
+const SELECTED_CLASS_NAME =
+  "bg-foreground text-surface font-bold forced-color-adjust-none forced-colors:bg-[color:Highlight] forced-colors:text-[color:HighlightText]";
+const UNSELECTED_CLASS_NAME =
+  "text-muted group-hover:bg-skeleton group-hover:text-foreground font-medium";
+
 type PeriodChipsProps = { selected: Period; onSelect: (period: Period) => void };
 
 /**
@@ -23,9 +30,7 @@ export function PeriodChips({ selected, onSelect }: PeriodChipsProps) {
           >
             <span
               className={`block rounded-full px-2.5 py-[5px] text-sm ${
-                isSelected
-                  ? "bg-foreground text-surface font-bold"
-                  : "text-muted group-hover:bg-skeleton group-hover:text-foreground font-medium"
+                isSelected ? SELECTED_CLASS_NAME : UNSELECTED_CLASS_NAME
               }`}
             >
               {label}
