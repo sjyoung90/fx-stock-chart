@@ -1,0 +1,1196 @@
+<!doctype html>
+<!--
+  기능: F2 원화 수익률 분해(F2-a)와 AI 해설(F2-b), 이슈 #14
+  근거: docs/features/f2-return-breakdown/plan.md (승인 2026-12-08), analysis.md 7·8·10장
+  작성일: 2026-12-08 (시안 2차: 방향 B 바탕, 개발자 결정 P6·P7 반영)
+  화면 토대: F1 승인 시안(종이 배경, 흰 판)과 src/app/globals.css 토큰. F1 화면은 회색 자리표시로 줄였다.
+  새 토큰 없음. 막대 색은 F1 선 색(--series-price, --series-rate, --series-krw)과 같다.
+
+  전제(구현 전 확인):
+  - 분해 카드 숫자는 정적 셸에서 렌더된다(LCP 후보). 환율이 클라이언트에서 오는 구조면 카드는 로딩 상태에서 시작한다. 설계가 정한다.
+  - DOM 순서 = 시각 순서. 종목 카드 > 분해 카드 > AI 패널 > 차트 판. CSS order·absolute 재배치를 쓰지 않는다.
+  - 스크린리더: AI 패널의 role="status"는 상태 문장만 알리고, 스트리밍 본문은 aria-live="off". 조각마다 읽지 않는다.
+  - 차트 aria-describedby = 요약 문장 id + 그래프 해석 라벨 id.
+-->
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>F2 시안 2차 - 분해 카드와 AI 패널 (방향 B)</title>
+    <style>
+      /* Tailwind preflight 재현 */
+      *,
+      ::before,
+      ::after {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+        border: 0 solid;
+      }
+      html {
+        line-height: 1.5;
+        -webkit-text-size-adjust: 100%;
+        font-family:
+          "Pretendard Variable",
+          Pretendard,
+          -apple-system,
+          BlinkMacSystemFont,
+          system-ui,
+          "Apple SD Gothic Neo",
+          "Malgun Gothic",
+          "Noto Sans KR",
+          sans-serif;
+      }
+      button {
+        font: inherit;
+        color: inherit;
+        background: transparent;
+        cursor: pointer;
+      }
+      button {
+        touch-action: manipulation;
+      }
+      .btn:focus-visible,
+      .jump:focus-visible {
+        outline: 2px solid var(--foreground);
+        outline-offset: 2px;
+      }
+      .btn.primary:not(:disabled):hover {
+        background: var(--muted);
+      }
+      .btn.ghost:hover {
+        background: var(--skeleton);
+      }
+      .jump:hover {
+        background: var(--muted);
+      }
+      button:disabled {
+        cursor: default;
+      }
+
+      /* globals.css 토큰 (그대로) */
+      :root,
+      .light {
+        --background: #f4f6f9;
+        --foreground: #14192b;
+        --muted: #4b5568;
+        --line: #d6dbe3;
+        --skeleton: #e6eaf0;
+        --surface: #ffffff;
+        --series-price: #00809a;
+        --series-rate: #a8620a;
+        --series-krw: #6a3fd4;
+        --rise: #d1242f;
+        --fall: #1f5fc4;
+      }
+      .dark {
+        --background: #0e131b;
+        --foreground: #e6eaf0;
+        --muted: #a0aab9;
+        --line: #2d3646;
+        --skeleton: #222a37;
+        --surface: #151b25;
+        --series-price: #14a3ae;
+        --series-rate: #cc8f22;
+        --series-krw: #937cf2;
+        --rise: #ff7b72;
+        --fall: #6cb6ff;
+      }
+
+      /* ---- 시안 페이지 틀 ---- */
+      body {
+        background: #e9ecf1;
+        color: #14192b;
+        padding: 24px;
+      }
+      .doc {
+        max-width: 1340px;
+        margin: 0 auto 32px;
+        font-size: 15px;
+      }
+      .doc > h1 {
+        font-size: 24px;
+        margin-bottom: 8px;
+      }
+      .doc > h2 {
+        font-size: 20px;
+        margin: 40px 0 8px;
+      }
+      .doc > p,
+      .doc > ul {
+        margin-bottom: 8px;
+        max-width: 900px;
+      }
+      .doc > ul {
+        padding-left: 20px;
+      }
+      .doc code {
+        background: #dde1e8;
+        padding: 0 4px;
+        border-radius: 3px;
+        font-size: 13px;
+      }
+      .dtable {
+        width: 100%;
+        background: #fff;
+        font-size: 14px;
+        margin: 8px 0 16px;
+        border-collapse: collapse;
+      }
+      .dtable th,
+      .dtable td {
+        border: 1px solid #c9ced8;
+        padding: 6px 10px;
+        text-align: left;
+        vertical-align: top;
+      }
+      .dtable th {
+        background: #eef0f4;
+      }
+      .cellgrid {
+        display: flex;
+        flex-direction: column;
+        gap: 28px;
+      }
+      .cell-label {
+        font:
+          600 13px/20px system-ui,
+          sans-serif;
+        color: #14192b;
+        margin-bottom: 6px;
+      }
+      .scroller {
+        overflow-x: auto;
+      }
+      .app {
+        background: var(--background);
+        color: var(--foreground);
+        font-size: 16px;
+        word-break: keep-all;
+        overflow-wrap: break-word;
+      }
+      .app.w375 {
+        width: 375px;
+        padding: 16px;
+      }
+      .app.w1280 {
+        width: 1280px;
+        padding: 24px 144px;
+      } /* main max-w-5xl px-4: 콘텐츠 992px */
+      .app.dark {
+        outline: 1px solid #2d3646;
+      }
+
+      /* ---- F1 회색 자리표시 ---- */
+      .ph {
+        background: var(--skeleton);
+        color: var(--muted);
+        border-radius: 6px;
+        font-size: 12px;
+        line-height: 18px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+        padding: 0 8px;
+      }
+      .ph.stamp {
+        height: 28px;
+        margin-bottom: 12px;
+      }
+      .ph.cards {
+        height: 90px;
+        margin-bottom: 16px;
+      }
+      .w375 .ph.cards {
+        height: 94px;
+      }
+      .ph.chart {
+        height: 200px;
+        margin-top: 16px;
+      }
+      .ph.row {
+        height: 44px;
+        justify-content: flex-start;
+        margin-top: 12px;
+      }
+      .ph.note {
+        height: 36px;
+        margin-top: 24px;
+      }
+
+      /* ---- F2 공통 ---- */
+      .up {
+        color: var(--rise);
+      }
+      .dn {
+        color: var(--fall);
+      }
+      .zero {
+        color: var(--foreground);
+      }
+      .num {
+        font-variant-numeric: tabular-nums;
+      }
+      .arrow {
+        font-size: 0.6em;
+        line-height: 0;
+        margin-right: 1px;
+        vertical-align: 0.1em;
+      }
+      .sr {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+      }
+      .f2 {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 400px;
+        gap: 16px;
+        align-items: stretch;
+      }
+      .w375 .f2 {
+        display: block;
+      }
+      .card,
+      .ai {
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 20px;
+      }
+      .w375 .card,
+      .w375 .ai {
+        padding: 16px;
+      }
+      .w375 .ai {
+        margin-top: 16px;
+      }
+      .card h3,
+      .ai h3 {
+        font-size: 14px;
+        line-height: 20px;
+        font-weight: 600;
+        color: var(--muted);
+      }
+      .period {
+        font-size: 13px;
+        line-height: 18px;
+        color: var(--muted);
+        margin-top: 2px;
+      }
+      .sentence {
+        margin-top: 8px;
+        font-size: 20px;
+        line-height: 30px;
+        font-weight: 600;
+        letter-spacing: -0.01em;
+        max-width: 30em;
+        text-wrap: pretty;
+      }
+      .w375 .sentence {
+        font-size: 17px;
+        line-height: 26px;
+      }
+      .sentence b {
+        font-weight: 700;
+      }
+
+      /* 워터폴 */
+      .wf {
+        margin-top: 12px;
+      }
+      .wf-row {
+        display: grid;
+        grid-template-columns: 188px minmax(0, 1fr) 96px;
+        align-items: center;
+        column-gap: 16px;
+        min-height: 52px;
+        border-top: 1px solid var(--line);
+      }
+      .w375 .wf-row {
+        grid-template-columns: minmax(0, 1fr) auto;
+        row-gap: 4px;
+        padding: 8px 0 6px;
+        min-height: 0;
+      }
+      .w375 .wf-row .nm {
+        grid-row: 1;
+        grid-column: 1;
+      }
+      .w375 .wf-row .val {
+        grid-row: 1;
+        grid-column: 2;
+      }
+      .w375 .wf-row .trk {
+        grid-row: 2;
+        grid-column: 1 / -1;
+      }
+      .wf-row.total {
+        border-top: 2px solid var(--foreground);
+      }
+      .nm {
+        display: grid;
+        grid-template-columns: 28px 1fr;
+        column-gap: 10px;
+        align-items: center;
+      }
+      .nm .t {
+        font-size: 15px;
+        line-height: 22px;
+        font-weight: 600;
+      }
+      .nm .t .sub {
+        display: block;
+        font-size: 13px;
+        line-height: 18px;
+        font-weight: 400;
+        color: var(--muted);
+      }
+      .nm svg {
+        display: block;
+      }
+      .hatch {
+        width: 28px;
+        height: 14px;
+        border-radius: 2px;
+        background: repeating-linear-gradient(135deg, var(--muted) 0 2px, var(--surface) 2px 4px);
+        outline: 1px solid var(--muted);
+        outline-offset: -1px;
+      }
+      .val {
+        text-align: right;
+        font-size: 16px;
+        line-height: 24px;
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+      }
+      .trk {
+        position: relative;
+        height: 22px;
+      }
+      .gl {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        width: 1px;
+        background: var(--line);
+      }
+      .gl.z {
+        width: 1.5px;
+        background: var(--foreground);
+        margin-left: -0.5px;
+      }
+      .bar {
+        position: absolute;
+        top: 4px;
+        height: 14px;
+        min-width: 4px;
+        border-radius: 3px;
+      }
+      .bar.p {
+        background: var(--series-price);
+      }
+      .bar.r {
+        background: var(--series-rate);
+      }
+      .bar.k {
+        background: var(--series-krw);
+      }
+      .bar.x {
+        background: repeating-linear-gradient(135deg, var(--muted) 0 2px, var(--surface) 2px 4px);
+        outline: 1px solid var(--muted);
+        outline-offset: -1px;
+      }
+      .axis {
+        display: grid;
+        grid-template-columns: 188px minmax(0, 1fr) 96px;
+        column-gap: 16px;
+        margin-top: 2px;
+      }
+      .w375 .axis {
+        grid-template-columns: minmax(0, 1fr);
+      }
+      .axis .ticks {
+        position: relative;
+        height: 16px;
+        font-size: 12px;
+        line-height: 16px;
+        color: var(--muted);
+      }
+      .axis .ticks span {
+        position: absolute;
+        transform: translateX(-50%);
+        font-variant-numeric: tabular-nums;
+      }
+      .foot {
+        margin-top: 10px;
+        font-size: 13px;
+        line-height: 20px;
+        color: var(--muted);
+        max-width: 56em;
+      }
+
+      /* 로딩·실패 */
+      .sk {
+        background: var(--skeleton);
+        border-radius: 4px;
+        animation: pulse 2s ease-in-out infinite;
+      }
+      @keyframes pulse {
+        50% {
+          opacity: 0.55;
+        }
+      }
+      .fail-t {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        margin-top: 8px;
+        font-size: 18px;
+        line-height: 26px;
+        font-weight: 700;
+      }
+      .fail-b {
+        font-size: 14px;
+        line-height: 22px;
+        color: var(--muted);
+        max-width: 44ch;
+        margin-top: 4px;
+      }
+      .dash {
+        color: var(--muted);
+      }
+
+      /* AI 패널 */
+      .ai-wrap {
+        position: relative;
+        min-height: 380px;
+      }
+      .ai-wrap > .ai {
+        position: absolute;
+        inset: 0;
+      }
+      .w375 .ai-wrap {
+        min-height: 0;
+      }
+      .w375 .ai-wrap > .ai {
+        position: static;
+      }
+      .ai {
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+      }
+      .w375 .ai.open {
+        height: 380px;
+      } /* 시작 때 한 번 펼친 뒤 고정 */
+      .ai-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 8px;
+        min-height: 24px;
+      }
+      .mock {
+        font-size: 13px;
+        line-height: 18px;
+        font-weight: 600;
+        color: var(--muted);
+        border: 1px solid var(--muted);
+        border-radius: 4px;
+        padding: 1px 6px;
+        white-space: nowrap;
+      }
+      .ai-desc {
+        margin-top: 8px;
+        font-size: 14px;
+        line-height: 22px;
+        color: var(--muted);
+        max-width: 44ch;
+      }
+      .w375 .ai-desc.pc {
+        display: none;
+      }
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        height: 44px;
+        padding: 0 18px;
+        border-radius: 6px;
+        font-size: 15px;
+        font-weight: 700;
+        white-space: nowrap;
+        flex: none;
+      }
+      .btn.primary {
+        background: var(--foreground);
+        color: var(--surface);
+      }
+      .btn.ghost {
+        border: 1.5px solid var(--foreground);
+        color: var(--foreground);
+        padding: 0 16px;
+      }
+      .btn:disabled {
+        background: var(--skeleton);
+        color: var(--muted);
+        border: 0;
+      }
+      .btn.focus {
+        outline: 2px solid var(--foreground);
+        outline-offset: 2px;
+      }
+      .idle-row {
+        margin-top: 12px;
+      }
+      .w375 .idle-row {
+        margin-top: 0;
+      }
+      .w375 .ai.idle .ai-head {
+        min-height: 44px;
+      }
+      .ai-bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        margin-top: 8px;
+      }
+      .status {
+        display: flex;
+        align-items: flex-start;
+        gap: 8px;
+        font-size: 14px;
+        line-height: 20px;
+        font-weight: 600;
+      }
+      .status svg,
+      .status .spin {
+        flex: none;
+        margin-top: 2px;
+      }
+      .spin {
+        width: 16px;
+        height: 16px;
+        border-radius: 50%;
+        border: 2px solid var(--line);
+        border-top-color: var(--foreground);
+        animation: sp 0.9s linear infinite;
+      }
+      @keyframes sp {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .spin,
+        .sk {
+          animation: none;
+        }
+      }
+      .ai-bodywrap {
+        position: relative;
+        flex: 1;
+        min-height: 0;
+        margin-top: 12px;
+        border-top: 1px solid var(--line);
+        display: flex;
+      }
+      .ai-body {
+        flex: 1;
+        min-height: 0;
+        overflow-y: auto;
+        padding: 12px 8px;
+        font-size: 15px;
+        line-height: 26px;
+        white-space: pre-wrap;
+        overscroll-behavior: contain;
+        scrollbar-width: thin;
+        scrollbar-color: var(--muted) var(--skeleton);
+      }
+      .ai-body:focus-visible,
+      .ai-body.focus {
+        outline: 2px solid var(--foreground);
+        outline-offset: -2px;
+      }
+      .ai-body p + p {
+        margin-top: 12px;
+      }
+      .caret {
+        display: inline-block;
+        width: 2px;
+        height: 1.1em;
+        background: var(--foreground);
+        vertical-align: -0.2em;
+        margin-left: 1px;
+      }
+      .tail {
+        margin-top: 12px;
+        display: flex;
+        gap: 6px;
+        align-items: flex-start;
+        font-size: 14px;
+        line-height: 22px;
+        font-weight: 600;
+        color: var(--foreground);
+      }
+      .tail svg {
+        flex: none;
+        margin-top: 3px;
+      }
+      .tail span {
+        font-weight: 400;
+        color: var(--muted);
+      }
+      .jump {
+        position: absolute;
+        right: 14px;
+        bottom: 10px;
+        height: 44px;
+        padding: 0 14px;
+        border-radius: 22px;
+        background: var(--foreground);
+        color: var(--surface);
+        font-size: 14px;
+        font-weight: 700;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .disc {
+        display: flex;
+        gap: 6px;
+        align-items: flex-start;
+        margin-top: 10px;
+        font-size: 13px;
+        line-height: 20px;
+        color: var(--muted);
+      }
+      .disc svg {
+        flex: none;
+        margin-top: 3px;
+      }
+      .errbox {
+        flex: 1;
+        padding-top: 16px;
+      }
+      .errbox .btn {
+        margin-top: 16px;
+      }
+      .sk-lines {
+        padding-top: 14px;
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+      }
+      .a11y {
+        background: #fff;
+        border: 1px dashed #8a93a3;
+        border-radius: 6px;
+        padding: 8px 12px;
+        font:
+          13px/20px system-ui,
+          sans-serif;
+        max-width: 760px;
+        margin: 8px 0;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="doc">
+      <h1>F2 시안 2차: 분해 카드와 AI 패널 (방향 B, P6·P7)</h1>
+      <p>
+        방향 B 바탕으로 배치를 바꿨다. 방향 A·C는 지웠다. 회색 상자는 F1(승인된 화면, 다시 그리지
+        않음). 종목은 가상 회사이고 "샘플 데이터 · 실제 시세 아님" 도장은 F1 제목 줄에 그대로 있다.
+      </p>
+      <ul>
+        <li>
+          <strong>P6</strong> F1의 큰 첫 문장을 분해 카드가 이어받는다: 범례(막대 색 = 선 색),
+          텍스트 대안(맨 위 요약 문장), 차트 <code>aria-describedby</code> 대상, 정적 셸 숫자.
+        </li>
+        <li>
+          <strong>P7</strong> PC는 카드 옆 AI 패널(높이 = 카드 높이, 본문은 패널 안 스크롤).
+          모바일은 카드, AI 패널, 차트 순서. idle은 한 줄, 시작하면 380px로 한 번 펼친 뒤 안에서
+          스크롤. DOM 순서 = 시각 순서.
+        </li>
+        <li>
+          <strong>실제 숫자</strong> (샘플 주가 + 테스트 고정 ECB 환율, 앱 lib의
+          <code>buildComparison</code>으로 계산): HLVR 1년은 주가 +22.0000%, 환율 +5.3412%, 교차항
+          +1.1751%, 원화 +28.5163%, 환율 영향 +6.5163%p. 표시값 22.00 + 5.34 + 1.18 = 28.52로 합이
+          맞는다. 합이 어긋나는 실제 예는 BRMF 1개월(−1.30 + −5.01 + 0.07 = −6.24, 원화 −6.25)과
+          CRVN 3개월(+0.90 − 1.18 − 0.01 = −0.29, 원화 −0.30)이고, 아래 "반올림 어긋남" 칸에 BRMF
+          1개월을 그렸다.
+        </li>
+      </ul>
+    </div>
+
+    <div class="doc cellgrid" id="cells"></div>
+
+    <div class="doc">
+      <h2>접근성 구조 (구현 기준)</h2>
+      <div class="a11y">
+        분해 카드: <code>&lt;section aria-labelledby="bd-h"&gt;</code>, 맨 위
+        <code>&lt;h3 id="bd-h"&gt;</code> + 요약 문장 <code>&lt;p id="bd-summary"&gt;</code>. 세 몫
+        목록은 <code>role="list"</code>, 막대·축·키는 <code>aria-hidden</code>(숫자가 대안).<br />
+        차트: <code>aria-describedby="bd-summary insight-label"</code> (요약 문장 + 그래프 해석
+        라벨).<br />
+        AI 패널: <code>&lt;section aria-labelledby="ai-h"&gt;</code>.
+        <code>&lt;p role="status"&gt;</code>는 상태 문장만 담는다(조각마다 갱신하지 않음). 본문
+        <code
+          >&lt;div role="region" aria-label="AI 해설 본문" tabindex="0" aria-live="off"
+          aria-busy&gt;</code
+        >은 키보드 스크롤이 가능하다. "맨 아래로" 버튼은 자동 스크롤이 멈춘 동안에만 DOM에 있다.<br />
+        버튼은 <code>type="button"</code>. 생성, 중단, 다시 시도, 다시 생성이 같은 자리의 같은
+        요소를 바꾸며 포커스는 그 자리에 남는다. 환율 로딩·실패 때 버튼은 <code>disabled</code>이고
+        이유 문장이 바로 아래에 보인다.
+      </div>
+    </div>
+
+    <div class="doc" id="decisions">
+      <h2>화면 결정 요약</h2>
+      <p>
+        전체는 <code>screen-decisions.md</code>(기준 문서)에 있다. 이 표는 대비 계산 결과만
+        브라우저에서 계산해 채운다.
+      </p>
+      <table class="dtable">
+        <thead>
+          <tr>
+            <th>쌍</th>
+            <th>용도</th>
+            <th>라이트</th>
+            <th>다크</th>
+            <th>기준</th>
+          </tr>
+        </thead>
+        <tbody id="contrast-rows"></tbody>
+      </table>
+    </div>
+
+    <script>
+      /* ---------- 데이터 (앱 lib 계산값, 2026-12-08) ---------- */
+      const MINUS = "−";
+      const DATA = {
+        hlvr1y: {
+          name: "Halvorsen Robotics",
+          code: "HLVR",
+          period: "1년",
+          range: "2025-07-28 ~ 2026-07-28",
+          s: 22.0,
+          r: 5.3412,
+          x: 1.1751,
+          k: 28.5163,
+          disp: { s: "+22.00", r: "+5.34", x: "+1.18", k: "+28.52", env: "+6.52" },
+          axis: { lo: 0, hi: 30, step: 10 },
+        },
+        brmf1m: {
+          name: "Brightmoor Foods",
+          code: "BRMF",
+          period: "1개월",
+          range: "2026-06-26 ~ 2026-07-28",
+          s: -1.2979,
+          r: -5.0128,
+          x: 0.0651,
+          k: -6.2456,
+          disp: {
+            s: MINUS + "1.30",
+            r: MINUS + "5.01",
+            x: "+0.07",
+            k: MINUS + "6.25",
+            env: MINUS + "4.95",
+          },
+          axis: { lo: -8, hi: 0, step: 2 },
+        },
+      };
+      const sign = (t) => (t.startsWith("+") ? "up" : t.startsWith(MINUS) ? "dn" : "zero");
+      const arrowOf = (t) => (t.startsWith("+") ? "▲" : t.startsWith(MINUS) ? "▼" : "");
+      const V = (t, unit) =>
+        `<span class="${sign(t)} num">${arrowOf(t) ? `<span class="arrow" aria-hidden="true">${arrowOf(t)}</span>` : ""}${t}${unit}</span>`;
+
+      /* ---------- 아이콘 ---------- */
+      const I = {
+        info: `<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="7" cy="7" r="5.8"/><path d="M7 6.2v3.6M7 4.2v.1" stroke-linecap="round"/></svg>`,
+        spark: `<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="currentColor"><path d="M8 1l1.6 4.4L14 7l-4.4 1.6L8 13l-1.6-4.4L2 7l4.4-1.6z"/></svg>`,
+        stop: `<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" fill="currentColor"><rect x="2" y="2" width="10" height="10" rx="1.5"/></svg>`,
+        redo: `<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 3v4h-4"/><path d="M13 7a5 5 0 1 0-1.4 3.6"/></svg>`,
+        check: `<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6.5" stroke-width="1.5"/><path d="M5 8.2l2 2L11 6"/></svg>`,
+        warn: `<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 1.8L14.6 13.5H1.4z"/><path d="M8 6.2v3.4M8 11.6v.1"/></svg>`,
+        warn20: `<svg width="20" height="20" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 1.8L14.6 13.5H1.4z"/><path d="M8 6.2v3.4M8 11.6v.1"/></svg>`,
+        down: `<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 2v9M3 7.5l4 4 4-4"/></svg>`,
+      };
+      /* F1 승인 키: 달러 주가 원(2px 실선), 환율 사각(2px 점선 6/4), 원화 환산 마름모(3px 실선) */
+      function key(kind) {
+        const spec = {
+          p: { c: "var(--series-price)", w: 2, d: "", m: `<circle cx="14" cy="7" r="4"` },
+          r: {
+            c: "var(--series-rate)",
+            w: 2,
+            d: "6 4",
+            m: `<rect x="10" y="3" width="8" height="8"`,
+          },
+          k: { c: "var(--series-krw)", w: 3, d: "", m: `<path d="M14 2L19 7L14 12L9 7Z"` },
+        }[kind];
+        const st = `fill="${spec.c}" stroke="var(--surface)" stroke-width="2"`;
+        return `<svg width="28" height="14" aria-hidden="true"><line x1="1" y1="7" x2="27" y2="7" stroke="${spec.c}" stroke-width="${spec.w}" stroke-linecap="round" ${spec.d ? `stroke-dasharray="${spec.d}"` : ""}/>${spec.m} ${st}${kind === "k" ? "" : ""}/></svg>`;
+      }
+
+      /* ---------- 텍스트 ---------- */
+      const DISC = `<p class="disc">${I.info}<span>AI 생성 · 샘플 주가와 ECB 기준환율 기반 · 투자 조언 아님</span></p>`;
+      const P1 =
+        "원화 수익률은 두 값을 더한 결과가 아니라 곱한 결과입니다. 달러로 22.00% 오른 주가에 환율 상승 5.34%가 한 번 더 곱해지기 때문에, 단순한 합 27.34%보다 1.18%p가 더 붙습니다. 이 1.18%p가 교차항입니다.";
+      const P2 =
+        "환율 영향 6.52%p는 환율 몫 5.34%p와 교차항 1.18%p를 합친 값이고, 원화 수익률 28.52%에서 주가 수익률 22.00%를 뺀 값과도 같습니다. 환율 몫은 환율만으로 생긴 변화이고, 교차항은 오른 주가에 환율 상승이 다시 적용되어 생긴 몫입니다.";
+      const P3 =
+        "읽을 때 유의할 점이 있습니다. 이 수치는 기간의 시작일과 종료일 값만 비교한 것이라 그 사이에 값이 어떻게 움직였는지는 담지 않습니다. 환율은 ECB 기준환율로 영업일 하루에 한 번 정해지므로, 주가 거래일에 환율 값이 없으면 직전 영업일 값을 씁니다. 주가는 샘플 데이터입니다.";
+      const para = (...t) => t.map((x) => `<p>${x}</p>`).join("");
+      const STREAM = para(P1, P2.slice(0, 54));
+      const STREAM_LONG = para(P1, P2, P3.slice(0, 60));
+      const CANCEL = para(P1.slice(0, P1.indexOf("곱한 결과입니다.") + 9));
+      const ERR_PART = para(P1.slice(0, P1.indexOf("때문에") + 3));
+
+      /* ---------- 분해 카드 ---------- */
+      function summarySentence(d) {
+        const kUp = d.disp.k.startsWith("+");
+        const verb = kUp ? "올랐고" : "내렸고";
+        const env = d.disp.env;
+        const envNum = Math.abs(d.k - d.s);
+        const tail =
+          envNum < 0.5
+            ? `환율 영향은 ${V(env, "%p")}입니다.`
+            : `그중 환율이 ${V(env, "%p")}를 ${env.startsWith("+") ? "더했습니다" : "깎았습니다"}.`;
+        return `${d.name}(${d.code})는 ${d.period} 동안 원화로 ${V(d.disp.k, "%")} ${verb}, ${tail}`;
+      }
+      function tickList(a) {
+        const out = [];
+        for (let v = a.lo; v <= a.hi + 1e-9; v += a.step) out.push(v);
+        return out;
+      }
+      function wfRow(d, cls) {
+        const a = d.axis;
+        const pos = (v) => ((v - a.lo) / (a.hi - a.lo)) * 100;
+        const seg = {
+          p: [0, d.s],
+          r: [d.s, d.s + d.r],
+          x: [d.s + d.r, d.s + d.r + d.x],
+          k: [0, d.k],
+        }[cls];
+        const l = Math.min(...seg);
+        const w = Math.abs(seg[1] - seg[0]);
+        const gl = tickList(a)
+          .map((t) => `<span class="gl${t === 0 ? " z" : ""}" style="left:${pos(t)}%"></span>`)
+          .join("");
+        const meta = {
+          p: [key("p"), "주가 몫", `주가 수익률 ${d.disp.s}%`, d.disp.s, "%p"],
+          r: [key("r"), "환율 몫", `환율 변동률 ${d.disp.r}%`, d.disp.r, "%p"],
+          x: [
+            `<span class="hatch" aria-hidden="true"></span>`,
+            "교차항",
+            "주가 × 환율",
+            d.disp.x,
+            "%p",
+          ],
+          k: [key("k"), "합 = 원화 수익률", "원화 환산 주가의 변동률", d.disp.k, "%"],
+        }[cls];
+        const [kk, name, sub, val, unit] = meta;
+        return `<div class="wf-row${cls === "k" ? " total" : ""}" role="listitem">
+          <span class="nm">${kk}<span class="t">${name}<span class="sub">${sub}</span></span></span>
+          <div class="trk" aria-hidden="true">${gl}<span class="bar ${cls}" style="left:${pos(l)}%;width:${(w / (a.hi - a.lo)) * 100}%"></span></div>
+          <span class="val">${V(val, unit)}</span></div>`;
+      }
+      function axisRow(d) {
+        const a = d.axis;
+        const pos = (v) => ((v - a.lo) / (a.hi - a.lo)) * 100;
+        const t = tickList(a)
+          .map(
+            (v, i, arr) =>
+              `<span style="left:${pos(v)}%">${String(v).replace("-", MINUS)}${i === arr.length - 1 ? "%p" : ""}</span>`,
+          )
+          .join("");
+        return `<div class="axis" aria-hidden="true"><span></span><div class="ticks">${t}</div><span></span></div>`;
+      }
+      function card(d, state = "ok") {
+        const head = `<h3 id="bd-h">원화 수익률 분해</h3>`;
+        const NOTE = `<p class="foot">각 줄은 반올림해 표시해 합이 0.01%p 다를 수 있습니다. 환율 영향 = 환율 몫 + 교차항.</p>`;
+        if (state === "loading") {
+          const row = (n) =>
+            `<div class="wf-row" role="listitem"><span class="nm"><span class="sk" style="width:28px;height:14px"></span><span class="t"><span class="sk" style="display:block;width:${n}px;height:16px"></span></span></span><div class="trk"><span class="sk" style="position:absolute;top:4px;height:14px;left:0;width:60%"></span></div><span class="val"><span class="sk" style="display:inline-block;width:72px;height:16px"></span></span></div>`;
+          return `<section class="card" aria-labelledby="bd-h" aria-busy="true">${head}
+            <p class="period"><span class="sk" style="display:inline-block;width:150px;height:13px"></span></p>
+            <div style="margin-top:8px"><span class="sk" style="display:block;height:20px;width:92%"></span><span class="sk" style="display:block;height:20px;width:55%;margin-top:10px"></span></div>
+            <span class="sr" role="status">환율을 불러오는 중…</span>
+            <div class="wf" role="list">${row(70)}${row(70)}${row(50)}${row(110)}</div>${NOTE}</section>`;
+        }
+        if (state === "fail") {
+          const row = (k, n) =>
+            `<div class="wf-row${k === "k" ? " total" : ""}" role="listitem"><span class="nm">${k === "x" ? '<span class="hatch" aria-hidden="true"></span>' : key(k)}<span class="t">${n}</span></span><div class="trk" aria-hidden="true"></div><span class="val dash">–</span></div>`;
+          return `<section class="card" aria-labelledby="bd-h">${head}
+            <p class="period">${d.period} (${d.range})</p>
+            <p class="fail-t">${I.warn20}분해를 계산하지 못했습니다</p>
+            <p class="fail-b">환율을 불러오지 못했습니다. 차트 판의 "다시 시도"로 환율을 다시 받아 오세요.</p>
+            <div class="wf" role="list">${row("p", "주가 몫")}${row("r", "환율 몫")}${row("x", "교차항")}${row("k", "합 = 원화 수익률")}</div>${NOTE}</section>`;
+        }
+        return `<section class="card" aria-labelledby="bd-h">${head}
+          <p class="period">${d.period} (${d.range})</p>
+          <p class="sentence" id="bd-summary">${summarySentence(d)}</p>
+          <div class="wf" role="list" aria-label="원화 수익률 구성">${wfRow(d, "p")}${wfRow(d, "r")}${wfRow(d, "x")}${wfRow(d, "k")}${axisRow(d)}</div>${NOTE}</section>`;
+      }
+
+      /* ---------- AI 패널 ---------- */
+      const MOCK = `<span class="mock">예시 응답(Mock)</span>`;
+      function ai(state, o = {}) {
+        const w = o.w;
+        const head = (mock) =>
+          `<div class="ai-head"><h3 id="ai-h">AI 해설</h3>${mock ? MOCK : ""}</div>`;
+        const open = state !== "idle" && state !== "disabled-loading" && state !== "disabled-fail";
+        const wrap = (cls, inner) =>
+          `<section class="ai ${cls}${w === 375 && open ? " open" : ""}" aria-labelledby="ai-h">${inner}</section>`;
+        const body = (html, extra = "") =>
+          `<div class="ai-bodywrap"><div class="ai-body${o.focusBody ? " focus" : ""}" role="region" aria-label="AI 해설 본문" tabindex="0" aria-live="off" aria-busy="${state === "streaming" || state === "loading"}">${html}${extra}</div>${o.jump ? `<button class="jump" type="button">${I.down}맨 아래로</button>` : ""}</div>`;
+        const bar = (statusHtml, btnHtml) =>
+          `<div class="ai-bar"><p class="status" role="status">${statusHtml}</p>${btnHtml}</div>`;
+        const stopBtn = `<button class="btn ghost${o.focusBtn ? " focus" : ""}" type="button">${I.stop}중단</button>`;
+        const regen = `<button class="btn ghost${o.focusBtn ? " focus" : ""}" type="button">${I.redo}다시 생성</button>`;
+        const retry = `<button class="btn ghost${o.focusBtn ? " focus" : ""}" type="button">${I.redo}다시 시도</button>`;
+        const spin = `<span class="spin" aria-hidden="true"></span>`;
+        switch (state) {
+          case "idle":
+            return wrap(
+              "idle",
+              `${w === 375 ? `<div class="ai-head"><h3 id="ai-h">AI 해설</h3><button class="btn primary${o.focusBtn ? " focus" : ""}" type="button">${I.spark}AI 해설 생성</button></div>` : `${head(false)}<p class="ai-desc pc">분해 값을 바탕으로, 원화 수익률이 이렇게 나온 이유와 읽는 법을 설명합니다. 버튼을 눌러야 생성합니다.<br>샘플 주가와 ECB 기준환율로 앱이 계산한 값만 씁니다.</p><div class="idle-row"><button class="btn primary${o.focusBtn ? " focus" : ""}" type="button">${I.spark}AI 해설 생성</button></div>`}${DISC}<p class="sr" role="status"></p>`,
+            );
+          case "disabled-loading":
+          case "disabled-fail": {
+            const why =
+              state === "disabled-loading"
+                ? "환율을 불러오면 쓸 수 있습니다."
+                : "환율을 불러오지 못해 쓸 수 없습니다.";
+            return wrap(
+              "idle",
+              `${head(false)}<p class="ai-desc">${why}</p><div class="idle-row"><button class="btn primary" type="button" disabled>${I.spark}AI 해설 생성</button></div>${DISC}<p class="sr" role="status"></p>`,
+            );
+          }
+          case "loading":
+            return wrap(
+              "",
+              `${head(true)}${bar(`${spin}해설을 준비하는 중…`, stopBtn)}<div class="ai-bodywrap"><div class="ai-body" aria-busy="true"><div class="sk-lines"><span class="sk" style="height:14px;width:94%"></span><span class="sk" style="height:14px;width:88%"></span><span class="sk" style="height:14px;width:60%"></span></div></div></div>${DISC}`,
+            );
+          case "streaming":
+            return wrap(
+              "",
+              `${head(true)}${bar(`${spin}해설을 생성하는 중…`, stopBtn)}${body((o.jump ? STREAM_LONG : STREAM).replace(/<\/p>$/, `<span class="caret" aria-hidden="true"></span></p>`))}${DISC}`,
+            );
+          case "completed":
+            return wrap(
+              "",
+              `${head(true)}${bar(`${I.check}해설 생성이 끝났습니다`, regen)}${body(para(P1, P2, P3))}${DISC}`,
+            );
+          case "truncated":
+            return wrap(
+              "",
+              `${head(true)}${bar(`${I.check}해설 생성이 끝났습니다`, regen)}${body(STREAM_LONG, `<p class="tail">${I.info}<span>길이 제한으로 잘렸을 수 있습니다.</span></p>`)}${DISC}`,
+            );
+          case "error-part":
+            return wrap(
+              "",
+              `${head(true)}${bar(`${I.warn}오류로 일부만 생성되었습니다`, retry)}${body(ERR_PART, `<p class="tail">${I.warn}<span>연결이 끊겨 해설이 중간에 멈췄습니다. 받은 부분까지만 보입니다.</span></p>`)}${DISC}`,
+            );
+          case "error-none":
+            return wrap(
+              "",
+              `${head(true)}<div class="errbox"><p class="fail-t" role="status" style="margin-top:0">${I.warn20}해설을 만들지 못했습니다</p><p class="fail-b">해설 서버의 응답이 제때 오지 않았습니다. 잠시 뒤 다시 시도하세요.</p><button class="btn primary${o.focusBtn ? " focus" : ""}" type="button">${I.redo}다시 시도</button></div>${DISC}`,
+            );
+          case "cancelled":
+            return wrap(
+              "",
+              `${head(true)}${bar(`${I.stop}중단됨`, regen)}${body(CANCEL, `<p class="tail">${I.info}<span>생성을 중단했습니다. 받은 부분까지만 보입니다.</span></p>`)}${DISC}`,
+            );
+        }
+      }
+
+      /* ---------- 칸 조립 ---------- */
+      function frame(w, mode, d, cardState, aiState, o = {}) {
+        const f2 = `<div class="f2">${card(d, cardState)}<div class="ai-wrap">${ai(aiState, { ...o, w })}</div></div>`;
+        if (o.bare) return `<div class="app w${w} ${mode}">${f2}</div>`;
+        return `<div class="app w${w} ${mode}">
+          <div class="ph stamp">F1 제목 줄 · 샘플 데이터 · 실제 시세 아님 (그대로)</div>
+          <div class="ph cards">F1 종목 카드 3개 (그대로)</div>
+          ${f2}
+          <div class="ph chart">F1 차트 판 · 기간 칩 · 그래프 해석 · 값 줄 (그대로). aria-describedby = 요약 문장 + 그래프 해석</div>
+          <div class="ph row">F1 날짜별 값 표 (접힘)</div>
+          <div class="ph note">F1 주석 (환율 출처·기준일, 지수·변동률 계산 안내)</div></div>`;
+      }
+      const cells = document.getElementById("cells");
+      const add = (title, html) => {
+        const div = document.createElement("div");
+        div.innerHTML = `<div class="cell-label">${title}</div><div class="scroller">${html}</div>`;
+        cells.appendChild(div);
+      };
+      const H = (t) => {
+        const h = document.createElement("h2");
+        h.textContent = t;
+        cells.appendChild(h);
+      };
+      const M = { light: "라이트", dark: "다크" };
+      const hl = DATA.hlvr1y;
+
+      H("1. 기본 칸: 정상 + AI idle (F1 자리표시 포함, 라이트·다크 x 375·1280)");
+      for (const mode of ["light", "dark"])
+        for (const w of [375, 1280])
+          add(
+            `기본(정상, idle) / ${M[mode]} / ${w}px${mode === "light" ? " (idle 버튼에 포커스 링)" : ""}`,
+            frame(w, mode, hl, "ok", "idle", { focusBtn: mode === "light" }),
+          );
+
+      H("2. 상태 칸: 1280 라이트 (분해 카드 + AI 패널 줄)");
+      const S1280 = [
+        ["loading (Mock 표시 시작, 첫 응답 대기)", "loading", {}],
+        [
+          "streaming (부분 텍스트, 자동 스크롤 중, 중단 버튼에 포커스 링)",
+          "streaming",
+          { focusBtn: true },
+        ],
+        [
+          "streaming (사용자가 위로 올림: 자동 스크롤 멈춤, 맨 아래로 버튼)",
+          "streaming",
+          { jump: true },
+        ],
+        [
+          "completed (본문이 길어 패널 안 스크롤, 본문에 포커스 링)",
+          "completed",
+          { focusBody: true },
+        ],
+        ["completed + truncated (A4)", "truncated", {}],
+        ["error, 부분 응답 있음 (다시 시도)", "error-part", {}],
+        ["error, 부분 응답 없음 (다시 시도)", "error-none", {}],
+        ["cancelled (부분 응답 유지)", "cancelled", {}],
+      ];
+      for (const [t, s, o] of S1280)
+        add(`${t} / 라이트 / 1280px`, frame(1280, "light", hl, "ok", s, { ...o, bare: true }));
+      add(
+        "환율 로딩: 카드 스켈레톤 + 버튼 비활성 / 라이트 / 1280px",
+        frame(1280, "light", hl, "loading", "disabled-loading", { bare: true }),
+      );
+      add(
+        "환율 실패: 카드 '–' + 버튼 비활성 / 라이트 / 1280px",
+        frame(1280, "light", hl, "fail", "disabled-fail", { bare: true }),
+      );
+      add(
+        "반올림 어긋남 + 음수 (BRMF 1개월, A2 주석이 실제로 필요한 예) / 라이트 / 1280px",
+        frame(1280, "light", DATA.brmf1m, "ok", "idle", { bare: true }),
+      );
+
+      H("3. 상태 칸: 375 라이트 (AI 패널은 시작하면 380px로 한 번 펼침)");
+      const S375 = [
+        ["loading", "loading", {}],
+        ["streaming", "streaming", {}],
+        ["streaming (스크롤 올림)", "streaming", { jump: true }],
+        ["completed", "completed", {}],
+        ["completed + truncated", "truncated", {}],
+        ["error, 부분 응답 있음", "error-part", {}],
+        ["error, 부분 응답 없음", "error-none", {}],
+        ["cancelled", "cancelled", {}],
+      ];
+      for (const [t, s, o] of S375)
+        add(
+          `${t} / 라이트 / 375px (카드 생략, 패널만)`,
+          `<div class="app w375 light">${ai(s, { ...o, w: 375 })}</div>`,
+        );
+      add(
+        "환율 로딩: 카드 + 버튼 비활성 / 라이트 / 375px",
+        frame(375, "light", hl, "loading", "disabled-loading", { bare: true }),
+      );
+      add(
+        "환율 실패: 카드 + 버튼 비활성 / 라이트 / 375px",
+        frame(375, "light", hl, "fail", "disabled-fail", { bare: true }),
+      );
+      add(
+        "반올림 어긋남 + 음수 (BRMF 1개월) / 라이트 / 375px",
+        frame(375, "light", DATA.brmf1m, "ok", "idle", { bare: true }),
+      );
+
+      H("4. 다크 확인 칸");
+      add("streaming / 다크 / 1280px", frame(1280, "dark", hl, "ok", "streaming", { bare: true }));
+      add(
+        "completed + truncated / 다크 / 1280px",
+        frame(1280, "dark", hl, "ok", "truncated", { bare: true }),
+      );
+      add(
+        "error, 부분 응답 있음 / 다크 / 375px (패널만)",
+        `<div class="app w375 dark">${ai("error-part", { w: 375 })}</div>`,
+      );
+      add(
+        "반올림 어긋남 + 음수 / 다크 / 375px",
+        frame(375, "dark", DATA.brmf1m, "ok", "idle", { bare: true }),
+      );
+      add(
+        "환율 실패 / 다크 / 1280px",
+        frame(1280, "dark", hl, "fail", "disabled-fail", { bare: true }),
+      );
+
+      /* ---------- 대비 계산 ---------- */
+      const lum = (hex) => {
+        const c = [1, 3, 5]
+          .map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+          .map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+        return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+      };
+      const ratio = (a, b) => {
+        const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m);
+        return ((x + 0.05) / (y + 0.05)).toFixed(2);
+      };
+      const T = {};
+      for (const m of ["light", "dark"]) {
+        const el = document.createElement("div");
+        el.className = m;
+        document.body.appendChild(el);
+        const cs = getComputedStyle(el);
+        T[m] = Object.fromEntries(
+          [
+            "background",
+            "foreground",
+            "muted",
+            "line",
+            "skeleton",
+            "surface",
+            "series-price",
+            "series-rate",
+            "series-krw",
+            "rise",
+            "fall",
+          ].map((n) => [n, cs.getPropertyValue("--" + n).trim()]),
+        );
+        el.remove();
+      }
+      const PAIRS = [
+        ["foreground / surface", "본문·요약 문장", "foreground", "surface", "4.5 글자"],
+        ["muted / surface", "보조 글자, 상태 문구, 고지", "muted", "surface", "4.5 글자"],
+        ["rise / surface", "상승 값 글자", "rise", "surface", "4.5 글자"],
+        ["fall / surface", "하락 값 글자", "fall", "surface", "4.5 글자"],
+        ["surface / foreground", "주 버튼 글자", "surface", "foreground", "4.5 글자"],
+        [
+          "muted / skeleton",
+          "비활성 버튼 글자",
+          "muted",
+          "skeleton",
+          "4.5 글자 (비활성은 면제지만 읽히게)",
+        ],
+        ["muted / background", "카드 밖 보조 글자", "muted", "background", "4.5 글자"],
+        ["series-price / surface", "주가 몫 막대", "series-price", "surface", "3.0 그래픽"],
+        ["series-rate / surface", "환율 몫 막대", "series-rate", "surface", "3.0 그래픽"],
+        ["series-krw / surface", "원화 합 막대", "series-krw", "surface", "3.0 그래픽"],
+        ["muted / surface (빗금)", "교차항 막대 윤곽·빗금", "muted", "surface", "3.0 그래픽"],
+        ["foreground / surface (0선)", "0 기준선", "foreground", "surface", "3.0 그래픽"],
+      ];
+      document.getElementById("contrast-rows").innerHTML = PAIRS.map(
+        ([n, u, a, b, c]) =>
+          `<tr><td>${n}</td><td>${u}</td><td>${ratio(T.light[a], T.light[b])}</td><td>${ratio(T.dark[a], T.dark[b])}</td><td>${c}</td></tr>`,
+      ).join("");
+    </script>
+  </body>
+</html>
