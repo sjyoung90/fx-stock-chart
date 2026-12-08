@@ -94,5 +94,44 @@ export type BreakdownDisplay = {
   chart: BreakdownChart | null;
 };
 
+// ADR-0006: 서버와 클라이언트가 공유하는 요청·이벤트 계약.
+export type LlmMode = "mock" | "openai";
+export type MockScenario = "normal" | "slow-start" | "mid-error" | "truncated";
+export type ExplanationRequest = { symbol: SymbolCode; period: Period };
+
+export type ExplanationErrorCode =
+  | "invalid_request"
+  | "no_data"
+  | "rates_unavailable"
+  | "upstream_error"
+  | "rate_limited"
+  | "auth"
+  | "timeout"
+  | "incomplete"
+  | "internal"
+  | "network"
+  | "stream_interrupted";
+
+export type ExplanationEvent =
+  | { type: "delta"; text: string }
+  | { type: "done"; isMock: boolean; isTruncated: boolean }
+  | { type: "error"; code: ExplanationErrorCode; message: string; isRetryable: boolean };
+
+export type ExplanationInput = {
+  symbolName: string;
+  symbolCode: SymbolCode;
+  periodLabel: string;
+  window: DateRange;
+  priceReturn: string;
+  fxReturn: string;
+  krwReturn: string;
+  pricePart: string;
+  fxPart: string;
+  crossTerm: string;
+  fxImpact: string;
+  summary: string;
+};
+export type ExplanationPrompt = { instructions: string; input: string };
+
 export type InsightRule = "1" | "2a" | "2b" | "3a" | "3b" | "4a" | "4b" | "5a" | "5b" | "6";
 export type Insight = { rule: InsightRule; label: string; reason: string };

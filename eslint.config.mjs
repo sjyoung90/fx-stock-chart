@@ -3,6 +3,11 @@ import nextVitals from "eslint-config-next/core-web-vitals";
 import nextTs from "eslint-config-next/typescript";
 import prettier from "eslint-config-prettier/flat";
 
+const explanationServerOnly = {
+  group: ["@/features/*/api/explanation/*"],
+  message: "A5: 서버 전용 모듈",
+};
+
 const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
@@ -37,6 +42,38 @@ const eslintConfig = defineConfig([
                 "TEST-6: userEvent를 쓴다. userEvent로 만들 수 없는 이벤트는 src/test-utils/dom-events.ts 도우미를 쓴다.",
             },
           ],
+        },
+      ],
+    },
+  },
+  {
+    files: ["src/features/**/components/**/*.tsx", "src/features/**/hooks/**/*.ts"],
+    ignores: ["**/__tests__/**"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            explanationServerOnly,
+            {
+              group: ["@/features/*/api/get-rate-history"],
+              message: "A5: 서버 전용 모듈",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  // F1 정적 셸의 서버 컴포넌트만 기존 환율 조회를 유지한다 (ADR-0004, A5).
+  {
+    files: ["src/features/return-chart/components/return-chart-section.tsx"],
+    rules: {
+      "no-restricted-imports": ["error", { patterns: [explanationServerOnly] }],
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector: "Program > ExpressionStatement[expression.value='use client']",
+          message: "A5: 서버 컴포넌트에서 환율 조회를 시작한다.",
         },
       ],
     },

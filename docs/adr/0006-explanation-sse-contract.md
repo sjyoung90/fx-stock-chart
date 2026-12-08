@@ -26,7 +26,7 @@ C를 쓴다.
 
 **요청**: `POST /api/explanation`, `Content-Type: application/json`, 본문은 정확히 `{"symbol": "HLVR"|"BRMF"|"CRVN", "period": "1m"|"3m"|"6m"|"1y"}`. 다른 키가 있으면 400. 본문 1024바이트 초과 400. 개발 환경에서만 쿼리 `?mock=<시나리오>`(ADR-0005).
 
-**스트림 시작 전 오류**: HTTP 상태 + JSON `{"error":{"code","message","isRetryable"}}`. 400 `invalid_request`, 422 `no_data`, 502 `rates_unavailable`, 500 `internal`. POST 외 메서드는 405(Next 기본).
+**스트림 시작 전 오류**: HTTP 상태 + JSON `{"error":{"code","message","isRetryable"}}`. 400 `invalid_request`, 422 `no_data`, 502 `rates_unavailable`, 500 `internal`. Route Handler는 `POST`만 내보낸다. Next 기본 동작에 따라 `OPTIONS`는 `204`와 `Allow: OPTIONS, POST`를 반환하고, 나머지 미지원 메서드는 `405`를 반환한다.
 
 **성공 응답**: 200, 헤더 `Content-Type: text/event-stream; charset=utf-8`, `Cache-Control: no-cache, no-transform`, `X-Accel-Buffering: no`, `X-LLM-Mode: mock|openai`.
 

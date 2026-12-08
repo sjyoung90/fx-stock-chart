@@ -117,6 +117,8 @@
 
 서버 전용 경계 (A5): `RC/api/explanation/**`와 `RC/api/get-rate-history.ts`는 서버에서만 import한다. ESLint 블록을 하나 더한다: `files: ["src/features/**/components/**/*.tsx", "src/features/**/hooks/**/*.ts"]`, `ignores: ["**/__tests__/**"]`(테스트 블록의 `no-restricted-imports`를 덮지 않게), `no-restricted-imports.patterns`에 `@/features/*/api/explanation/*`, `@/features/*/api/get-rate-history`. 메시지에 "A5: 서버 전용 모듈". `process.env.OPENAI_*`·`LLM_MODE`·`ALLOW_REAL_LLM`·`MOCK_SCENARIO`는 `llm-config.ts`의 호출자(`handle-explanation-post.ts`) 한 곳에서만 읽는다.
 
+F1의 서버 컴포넌트 `ReturnChartSection`은 기존 `getRateHistory` import를 유지한다. 이 파일만 환율 조회 제한에서 제외하고 ESLint로 `"use client"`를 금지한다. 해설 서버 모듈에 대한 제한은 이 파일에도 적용한다.
+
 ## 3. 컴포넌트 구조
 
 ```
@@ -192,7 +194,7 @@ request ─ 본문 길이·JSON·허용 목록 검증 (parseExplanationRequest) 
 - 브라우저가 보낸 숫자는 받을 자리가 없다. 본문에 `symbol`, `period` 외 키가 있으면 400 (PRD 6장).
 - `getRateHistory()`는 `'use cache'` 도우미라 Route Handler에서 그대로 부를 수 있다(`15-route-handlers.md` "use cache cannot be used directly inside a Route Handler body; extract it to a helper function"). 서버리스에서는 요청마다 Frankfurter 왕복이 생길 수 있다(수용, 0장).
 - 비 GET Route Handler는 캐시되지 않는다(`15-route-handlers.md` "Caching"). route config(`runtime`, `dynamic`) export를 두지 않는다(Cache Components, analysis 3장).
-- POST 외 메서드는 Next가 405로 답한다(`15-route-handlers.md` "Supported HTTP Methods"). 코드 없음.
+- `POST`만 내보낸다. Next가 `OPTIONS`에 `204`와 `Allow: OPTIONS, POST`를 자동으로 반환하고, 나머지 미지원 메서드에는 `405`로 답한다(`route.md`의 `OPTIONS` 설명). 별도 메서드 처리 코드는 없다.
 
 ### 4-3. F2-b 클라이언트
 
@@ -1021,6 +1023,7 @@ MOCK_SCENARIO=normal
 
 ### 구현 중 변경
 
-| 날짜       | 절  | 변경                                          | 이유                                                      | 승인        |
-| ---------- | --- | --------------------------------------------- | --------------------------------------------------------- | ----------- |
-| 2026-12-08 | 5-1 | `FxClause`에 `reducedGain`·`reducedLoss` 추가 | 5-2절과 화면 결정 3장의 반대 방향 두 경우를 타입으로 표현 | 개발자 승인 |
+| 날짜       | 절  | 변경                                                 | 이유                                                      | 승인        |
+| ---------- | --- | ---------------------------------------------------- | --------------------------------------------------------- | ----------- |
+| 2026-12-08 | 5-1 | `FxClause`에 `reducedGain`·`reducedLoss` 추가        | 5-2절과 화면 결정 3장의 반대 방향 두 경우를 타입으로 표현 | 개발자 승인 |
+| 2026-12-08 | 4-2 | `OPTIONS`는 Next 기본 `204`로 응답 (ADR-0006도 수정) | `POST`만 내보낼 때 Next가 제공하는 자동 응답을 허용       | 개발자 승인 |
