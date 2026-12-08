@@ -5,6 +5,7 @@ import { axe } from "jest-axe";
 import { requestExplanation } from "@/features/return-chart/api/request-explanation";
 import { toErrorEvent } from "@/features/return-chart/lib/explanation-errors";
 import type { LlmMode, RateHistoryResult } from "@/features/return-chart/lib/types";
+import { scrollElement } from "@/test-utils/dom-events";
 import { createExplanationChannel } from "@/test-utils/explanation-channel";
 
 import { ExplanationPanel } from "../explanation-panel";
@@ -69,6 +70,7 @@ describe("ExplanationPanel", () => {
     const body = region.getByRole("region", { name: "AI 해설 본문" });
     expect(body).toHaveAttribute("aria-live", "off");
     expect(body).toHaveAttribute("aria-busy", "true");
+    expect(body.querySelector('div[aria-hidden="true"]')).toBeInTheDocument();
 
     const onStatusChange = jest.fn();
     const observer = new MutationObserver(onStatusChange);
@@ -83,15 +85,57 @@ describe("ExplanationPanel", () => {
       observer.disconnect();
     }
     expect(body).toHaveTextContent("첫 조각, 두 번째, 마지막 조각");
+    expect(body.querySelector('div[aria-hidden="true"]')).not.toBeInTheDocument();
+    expect(body.querySelector('p > span[aria-hidden="true"]')).toBeInTheDocument();
 
     await act(async () => channel.push({ type: "done", isMock: true, isTruncated: true }));
 
     expect(status).toHaveTextContent("해설 생성이 끝났습니다");
     expect(body).toHaveAttribute("aria-busy", "false");
+    expect(body.querySelector('p > span[aria-hidden="true"]')).not.toBeInTheDocument();
     expect(body).toHaveTextContent("길이 제한으로 잘렸을 수 있습니다.");
     expect(region.getByRole("button", { name: "다시 생성" })).toBe(button);
     expect(button).toHaveFocus();
     expect(region.getByText(NOTICE)).toBeInTheDocument();
+  });
+
+  it("스트리밍 중 위로 스크롤하면 고정을 풀고 맨 아래로 이동하면 본문에 포커스를 둔다", async () => {
+    const channel = prepareStream();
+    const { region, user } = await setup();
+    const jump = { name: "맨 아래로" };
+    await user.click(region.getByRole("button", { name: "AI 해설 생성" }));
+    const body = region.getByRole("region", { name: "AI 해설 본문" });
+    let scrollHeight = 300;
+    Object.defineProperties(body, {
+      scrollHeight: { get: () => scrollHeight },
+      clientHeight: { value: 100 },
+    });
+    expect(body).toHaveAttribute("tabindex", "0");
+    expect(region.queryByRole("button", jump)).not.toBeInTheDocument();
+
+    await act(async () => channel.push({ type: "delta", text: "첫 조각" }));
+    expect(region.queryByRole("button", jump)).not.toBeInTheDocument();
+    scrollElement(body, 50);
+    const jumpButton = region.getByRole("button", jump);
+    scrollHeight = 350;
+    await act(async () => channel.push({ type: "delta", text: ", 추가 조각" }));
+
+    expect(body.scrollTop).toBe(50);
+    await user.tab();
+    expect(body).toHaveFocus();
+    await user.tab();
+    expect(jumpButton).toHaveFocus();
+    await user.keyboard("{Enter}");
+
+    expect(body).toHaveFocus();
+    expect(body.scrollTop).toBe(scrollHeight);
+    expect(jumpButton).not.toBeInTheDocument();
+
+    scrollElement(body, 50);
+    expect(region.getByRole("button", jump)).toBeInTheDocument();
+    await act(async () => channel.push({ type: "done", isMock: true, isTruncated: false }));
+
+    expect(region.queryByRole("button", jump)).not.toBeInTheDocument();
   });
 
   it.each(["중단", "오류"])("%s 때 받은 내용을 남기고 새 요청 때 지운다", async (outcome) => {

@@ -1,7 +1,7 @@
 import { fireEvent } from "@testing-library/react";
 
 /**
- * TEST-6 예외 도우미: userEvent로 만들 수 없는 포인터 이벤트만 여기서 보낸다.
+ * TEST-6 예외 도우미: userEvent로 만들 수 없는 이벤트를 여기서 보낸다.
  * jsdom 26에는 PointerEvent가 없어 MouseEvent에 포인터 속성을 붙여 보낸다(userEvent도 같은 방식이다).
  */
 type PointerInit = { clientX?: number; buttons?: number };
@@ -32,4 +32,10 @@ export function hoverPen(element: Element, clientX: number) {
  */
 export function cancelPointer(element: Element, pointerType: "pen" | "touch") {
   dispatchPointer(element, "pointercancel", pointerType);
+}
+
+/** jsdom에서는 scrollTop을 바꿔도 브라우저처럼 scroll 이벤트가 오지 않는다. */
+export function scrollElement(element: HTMLElement, scrollTop: number) {
+  element.scrollTop = scrollTop;
+  fireEvent.scroll(element);
 }

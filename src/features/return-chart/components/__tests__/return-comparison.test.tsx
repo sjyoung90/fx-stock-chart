@@ -263,11 +263,15 @@ describe("ReturnComparison", () => {
       let resolveRetry: (result: RateHistoryResult) => void = () => {};
       fetchMock.mockReturnValue(new Promise((resolve) => (resolveRetry = resolve)));
       await renderComparison(Promise.resolve(ERROR));
+      const previousPanel = screen.getByRole("region", { name: "AI 해설" });
 
       // 클릭이 Suspense를 다시 걸므로 act 안에서 기다린다.
       await act(async () => user.click(screen.getByRole("button", { name: "다시 시도" })));
 
       expect(fetchMock).toHaveBeenCalledWith(DATA_RANGE);
+      expect(previousPanel).not.toBeInTheDocument();
+      const panel = within(screen.getByRole("region", { name: "AI 해설" }));
+      expect(panel.getByRole("button", { name: "AI 해설 생성" })).toBeDisabled();
       const boardStatus = screen
         .getByText("환율을 불러오는 중…", { selector: "div" })
         .closest<HTMLElement>('[role="status"]');
@@ -280,6 +284,7 @@ describe("ReturnComparison", () => {
 
       expect(screen.queryByText("환율을 불러오는 중…")).not.toBeInTheDocument();
       expect(screen.getByRole("radio", { name: "Halvorsen Robotics HLVR +28.52%" })).toBeChecked();
+      expect(panel.getByRole("button", { name: "AI 해설 생성" })).toBeEnabled();
     });
 
     it("다시 실패하면 실패 알림을 새 요소로 다시 그린다", async () => {
