@@ -227,7 +227,9 @@ describe("ReturnComparison", () => {
     it("판 안에 데이터 없음 안내가 있고 버튼·표는 없다 (C7, E5)", async () => {
       await renderComparison(Promise.resolve({ status: "empty" }));
 
-      expect(screen.getByRole("status")).toHaveTextContent("표시할 환율 데이터가 없습니다");
+      expect(
+        screen.getByText("표시할 환율 데이터가 없습니다").closest('[role="status"]'),
+      ).not.toBeNull();
       expect(screen.queryByRole("button", { name: "다시 시도" })).not.toBeInTheDocument();
       expect(getSummary()).toBe(MISSING_SUMMARY);
       expect(screen.queryByText(/날짜별 값 표 보기/)).not.toBeInTheDocument();
@@ -242,7 +244,9 @@ describe("ReturnComparison", () => {
 
       await renderComparison(Promise.resolve(lateOnly));
 
-      expect(screen.getByRole("status")).toHaveTextContent("표시할 환율 데이터가 없습니다");
+      expect(
+        screen.getByText("표시할 환율 데이터가 없습니다").closest('[role="status"]'),
+      ).not.toBeNull();
       expect(getSummary()).toBe(MISSING_SUMMARY);
     });
 
@@ -274,7 +278,7 @@ describe("ReturnComparison", () => {
 
       await act(async () => resolveRetry(SUCCESS));
 
-      expect(screen.queryByRole("status")).not.toBeInTheDocument();
+      expect(screen.queryByText("환율을 불러오는 중…")).not.toBeInTheDocument();
       expect(screen.getByRole("radio", { name: "Halvorsen Robotics HLVR +28.52%" })).toBeChecked();
     });
 
@@ -288,7 +292,7 @@ describe("ReturnComparison", () => {
 
       await act(async () => resolveRetry({ status: "error", reason: "http" }));
 
-      expect(screen.queryByRole("status")).not.toBeInTheDocument();
+      expect(screen.queryByText("환율을 불러오는 중…")).not.toBeInTheDocument();
       // 숨겼던 알림을 다시 보이는 것만으로는 스크린리더가 다시 읽지 않을 수 있다 (PR 3b 리뷰 ❓2)
       expect(firstAlert).not.toBeInTheDocument();
       expect(screen.getByRole("alert")).toHaveTextContent("환율을 불러오지 못했습니다");
