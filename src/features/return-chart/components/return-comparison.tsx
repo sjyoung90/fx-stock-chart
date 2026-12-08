@@ -20,6 +20,7 @@ import { BoardLoading } from "./board-loading";
 import { BreakdownCard } from "./breakdown-card";
 import { ChartBoard } from "./chart-board";
 import { DataTable } from "./data-table";
+import { ExplanationPanel } from "./explanation-panel";
 import { InsightLabel } from "./insight-label";
 import { PeriodChips } from "./period-chips";
 import { RateEmptyState } from "./rate-empty-state";
@@ -79,7 +80,7 @@ export function ReturnComparison({ pricesPromise, initialRatesPromise }: ReturnC
         ratesPromise={ratesPromise}
         onSelect={setSymbol}
       />
-      <div className="mt-6">
+      <div className="mt-6 grid gap-4 lg:grid-cols-[minmax(0,1fr)_400px]">
         <BreakdownCard
           summaryId={summaryId}
           period={period}
@@ -87,6 +88,15 @@ export function ReturnComparison({ pricesPromise, initialRatesPromise }: ReturnC
           ratesPromise={ratesPromise}
           getBreakdown={getBreakdown}
         />
+        <div className="relative lg:min-h-[380px]">
+          <ExplanationPanel
+            key={`${symbol}-${period}-${attempt}`}
+            selection={{ symbol, period }}
+            points={points}
+            range={range}
+            ratesPromise={ratesPromise}
+          />
+        </div>
       </div>
       <div className="border-line bg-surface -mx-4 mt-6 border-y px-4 py-1 lg:mx-0 lg:rounded-[10px] lg:border-x lg:px-5 lg:pb-2">
         <div className="pb-3 lg:flex lg:min-h-[52px] lg:flex-wrap lg:items-center lg:justify-between lg:gap-x-6 lg:gap-y-1 lg:pb-2">

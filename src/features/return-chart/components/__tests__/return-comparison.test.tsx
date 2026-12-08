@@ -227,7 +227,9 @@ describe("ReturnComparison", () => {
     it("판 안에 데이터 없음 안내가 있고 버튼·표는 없다 (C7, E5)", async () => {
       await renderComparison(Promise.resolve({ status: "empty" }));
 
-      expect(screen.getByRole("status")).toHaveTextContent("표시할 환율 데이터가 없습니다");
+      expect(
+        screen.getByText("표시할 환율 데이터가 없습니다").closest('[role="status"]'),
+      ).not.toBeNull();
       expect(screen.queryByRole("button", { name: "다시 시도" })).not.toBeInTheDocument();
       expect(getSummary()).toBe(MISSING_SUMMARY);
       expect(screen.queryByText(/날짜별 값 표 보기/)).not.toBeInTheDocument();
@@ -242,7 +244,9 @@ describe("ReturnComparison", () => {
 
       await renderComparison(Promise.resolve(lateOnly));
 
-      expect(screen.getByRole("status")).toHaveTextContent("표시할 환율 데이터가 없습니다");
+      expect(
+        screen.getByText("표시할 환율 데이터가 없습니다").closest('[role="status"]'),
+      ).not.toBeNull();
       expect(getSummary()).toBe(MISSING_SUMMARY);
     });
 
@@ -259,11 +263,15 @@ describe("ReturnComparison", () => {
       let resolveRetry: (result: RateHistoryResult) => void = () => {};
       fetchMock.mockReturnValue(new Promise((resolve) => (resolveRetry = resolve)));
       await renderComparison(Promise.resolve(ERROR));
+      const previousPanel = screen.getByRole("region", { name: "AI 해설" });
 
       // 클릭이 Suspense를 다시 걸므로 act 안에서 기다린다.
       await act(async () => user.click(screen.getByRole("button", { name: "다시 시도" })));
 
       expect(fetchMock).toHaveBeenCalledWith(DATA_RANGE);
+      expect(previousPanel).not.toBeInTheDocument();
+      const panel = within(screen.getByRole("region", { name: "AI 해설" }));
+      expect(panel.getByRole("button", { name: "AI 해설 생성" })).toBeDisabled();
       const boardStatus = screen
         .getByText("환율을 불러오는 중…", { selector: "div" })
         .closest<HTMLElement>('[role="status"]');
@@ -274,8 +282,9 @@ describe("ReturnComparison", () => {
 
       await act(async () => resolveRetry(SUCCESS));
 
-      expect(screen.queryByRole("status")).not.toBeInTheDocument();
+      expect(screen.queryByText("환율을 불러오는 중…")).not.toBeInTheDocument();
       expect(screen.getByRole("radio", { name: "Halvorsen Robotics HLVR +28.52%" })).toBeChecked();
+      expect(panel.getByRole("button", { name: "AI 해설 생성" })).toBeEnabled();
     });
 
     it("다시 실패하면 실패 알림을 새 요소로 다시 그린다", async () => {
@@ -288,7 +297,7 @@ describe("ReturnComparison", () => {
 
       await act(async () => resolveRetry({ status: "error", reason: "http" }));
 
-      expect(screen.queryByRole("status")).not.toBeInTheDocument();
+      expect(screen.queryByText("환율을 불러오는 중…")).not.toBeInTheDocument();
       // 숨겼던 알림을 다시 보이는 것만으로는 스크린리더가 다시 읽지 않을 수 있다 (PR 3b 리뷰 ❓2)
       expect(firstAlert).not.toBeInTheDocument();
       expect(screen.getByRole("alert")).toHaveTextContent("환율을 불러오지 못했습니다");
