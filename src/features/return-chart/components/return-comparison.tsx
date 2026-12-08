@@ -16,6 +16,7 @@ import type {
 
 import { BoardLoading } from "./board-loading";
 import { ChartBoard } from "./chart-board";
+import { DataTable } from "./data-table";
 import { InsightLabel } from "./insight-label";
 import { PeriodChips } from "./period-chips";
 import { RateEmptyState } from "./rate-empty-state";
@@ -43,7 +44,8 @@ export function ReturnComparison({ pricesPromise, initialRatesPromise }: ReturnC
   const insightId = useId();
 
   // 선택 값은 symbols의 코드에서만 나오므로 항상 찾는다. 첫 항목은 타입을 위한 대체값이다.
-  const { points } = symbols.find((item) => item.symbol.code === symbol) ?? symbols[0];
+  const selected = symbols.find((item) => item.symbol.code === symbol) ?? symbols[0];
+  const { points } = selected;
   const range = resolvePeriodRange(period, DATA_RANGE.end);
   // 첫 문장 날짜 괄호는 환율 없이 주가 거래일로 정한다 (E3). 창이 없으면 달력 범위를 보인다.
   const windowPoints = selectWindow(points, range);
@@ -117,6 +119,17 @@ export function ReturnComparison({ pricesPromise, initialRatesPromise }: ReturnC
           </RatesSlot>
         </div>
       </div>
+      {/* 표는 정상에서만 보인다. 로딩·실패·데이터 없음에는 없다 (시안 5절, M2) */}
+      <RatesSlot ratesPromise={ratesPromise} fallback={null}>
+        {(result) => {
+          const state = deriveState(result);
+          return (
+            state.status === "success" && (
+              <DataTable symbol={selected.symbol} period={period} rows={state.view.rows} />
+            )
+          );
+        }}
+      </RatesSlot>
     </>
   );
 }

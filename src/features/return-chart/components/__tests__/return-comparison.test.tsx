@@ -1,4 +1,4 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { axe } from "jest-axe";
 
@@ -121,6 +121,20 @@ describe("ReturnComparison", () => {
       );
     });
 
+    it("판 아래 표가 접힌 채 있고, 종목·기간을 바꾸면 캡션이 따라가며 펼침은 유지된다 (C6, design 6-1)", async () => {
+      const user = userEvent.setup();
+      await renderComparison(Promise.resolve(SUCCESS));
+      await user.click(screen.getByText("날짜별 값 표 보기 (252일)"));
+
+      await user.click(screen.getByRole("radio", { name: /BRMF/ }));
+      await user.click(screen.getByRole("button", { name: "3개월" }));
+
+      const table = screen.getByRole("table", {
+        name: "Brightmoor Foods (BRMF) · 3개월 날짜별 값",
+      });
+      expect(within(table).getAllByRole("rowheader").length).toBeGreaterThan(0);
+    });
+
     it("접근성 위반이 없다", async () => {
       const { container } = await renderComparison(Promise.resolve(SUCCESS));
 
@@ -129,7 +143,7 @@ describe("ReturnComparison", () => {
   });
 
   describe("로딩", () => {
-    it("값 자리마다 '불러오는 중'이고 판 안은 로딩 상태다 (C7)", async () => {
+    it("값 자리마다 '불러오는 중'이고 판 안은 로딩 상태이며 표는 없다 (C7)", async () => {
       await renderComparison(PENDING());
 
       expect(getSummary()).toContain("원화 환산 주가는 불러오는 중");
@@ -139,6 +153,7 @@ describe("ReturnComparison", () => {
         screen.getByRole("radio", { name: "Halvorsen Robotics HLVR 불러오는 중" }),
       ).toBeChecked();
       expect(getInsight()).toBe("그래프 해석: 불러오는 중");
+      expect(screen.queryByText(/날짜별 값 표 보기/)).not.toBeInTheDocument();
     });
 
     it("로딩 중에도 카드를 고르면 선택 표시가 바로 바뀐다 (M5)", async () => {
@@ -181,13 +196,14 @@ describe("ReturnComparison", () => {
   });
 
   describe("실패", () => {
-    it("판 안에 실패 알림과 '다시 시도'가 있고 값 자리는 '값 없음'이다 (C7, M6)", async () => {
+    it("판 안에 실패 알림과 '다시 시도'가 있고 값 자리는 '값 없음'이며 표는 없다 (C7, M6)", async () => {
       await renderComparison(Promise.resolve(ERROR));
 
       expect(getSummary()).toContain("달러 주가는 값 없음");
       expect(screen.getByRole("alert")).toHaveTextContent("환율을 불러오지 못했습니다");
       expect(screen.getByRole("button", { name: "다시 시도" })).toBeInTheDocument();
       expect(screen.getByRole("radio", { name: "Halvorsen Robotics HLVR 값 없음" })).toBeChecked();
+      expect(screen.queryByText(/날짜별 값 표 보기/)).not.toBeInTheDocument();
       expect(getInsight()).toBe("그래프 해석: 값 없음");
     });
 
@@ -199,12 +215,13 @@ describe("ReturnComparison", () => {
   });
 
   describe("데이터 없음", () => {
-    it("판 안에 데이터 없음 안내가 있고 버튼은 없다 (C7, E5)", async () => {
+    it("판 안에 데이터 없음 안내가 있고 버튼·표는 없다 (C7, E5)", async () => {
       await renderComparison(Promise.resolve({ status: "empty" }));
 
       expect(screen.getByRole("status")).toHaveTextContent("표시할 환율 데이터가 없습니다");
       expect(screen.queryByRole("button", { name: "다시 시도" })).not.toBeInTheDocument();
       expect(getSummary()).toContain("원화 환산 주가는 값 없음");
+      expect(screen.queryByText(/날짜별 값 표 보기/)).not.toBeInTheDocument();
       expect(getInsight()).toBe("그래프 해석: 값 없음");
     });
 
