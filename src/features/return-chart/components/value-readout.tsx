@@ -21,7 +21,7 @@ export function ValueReadout({ readout }: ValueReadoutProps) {
           key={cell.key}
           className="contents lg:grid lg:grid-cols-[28px_1fr] lg:items-center lg:gap-x-1.5"
         >
-          <SeriesKey series={cell.key} placement="readout" />
+          <SeriesKey series={cell.key} />
           <span className="text-muted text-sm">{cell.name}</span>
           <span className="text-right text-[15px]/[22px] font-semibold lg:col-start-2 lg:text-left lg:text-lg/6">
             {cell.valueText}

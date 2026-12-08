@@ -42,8 +42,18 @@ function renderComparison(ratesPromise: Promise<RateHistoryResult>) {
 }
 
 function getSummary() {
-  return getSpokenText(screen.getByText(/움직였습니다/));
+  const card = screen.getByRole("region", { name: "원화 수익률 분해" });
+  return getSpokenText(
+    within(card)
+      .getByText(/\([A-Z]{4}\)/)
+      .closest("p") ?? card,
+  );
 }
+
+const DEFAULT_SUMMARY =
+  "Halvorsen Robotics(HLVR)는 1년 동안 원화로 +28.52% 올랐고, 그중 환율이 +6.52%p를 더했습니다.";
+const MISSING_SUMMARY =
+  "Halvorsen Robotics(HLVR)의 1년 원화 수익률은 환율이 없어 나눌 수 없습니다.";
 
 function getInsight() {
   return getSpokenText(screen.getByText(/그래프 해석/).closest("p") ?? document.body);
@@ -56,15 +66,13 @@ describe("ReturnComparison", () => {
 
       expect(screen.getByRole("button", { name: "1년" })).toHaveAttribute("aria-pressed", "true");
       expect(screen.getByRole("radio", { name: /HLVR/ })).toBeChecked();
-      expect(getSummary()).toBe(
-        "1년간 (2025-07-28 ~ 2026-07-28) 달러 주가는 +22.00%, 환율은 +5.34%, 원화 환산 주가는 +28.52% 움직였습니다.",
-      );
+      expect(getSummary()).toBe(DEFAULT_SUMMARY);
       expect(getInsight()).toBe(
         "그래프 해석: 환율이 수익을 키움. 원화 환산 +28.52%가 달러 주가 +22.00%보다 높음",
       );
     });
 
-    it("칩 '3개월'을 누르면 머리줄·카드 숫자·첫 문장·해석이 그 기간으로 바뀌고 포커스는 칩에 남는다 (C3)", async () => {
+    it("칩 '3개월'을 누르면 카드·해석이 그 기간으로 바뀌고 포커스는 칩에 남는다 (C3)", async () => {
       const user = userEvent.setup();
       await renderComparison(Promise.resolve(SUCCESS));
       const chip = screen.getByRole("button", { name: "3개월" });
@@ -80,7 +88,7 @@ describe("ReturnComparison", () => {
         screen.getByRole("radio", { name: "Brightmoor Foods BRMF −4.74%" }),
       ).toBeInTheDocument();
       expect(getSummary()).toBe(
-        "3개월간 (2026-04-28 ~ 2026-07-28) 달러 주가는 +5.20%, 환율은 −1.18%, 원화 환산 주가는 +3.96% 움직였습니다.",
+        "Halvorsen Robotics(HLVR)는 3개월 동안 원화로 +3.96% 올랐습니다. 환율은 −1.24%p로 상승 폭을 줄였습니다.",
       );
       expect(getInsight()).toMatch(/^그래프 해석: 환율이 수익을 깎음\./);
     });
@@ -91,10 +99,10 @@ describe("ReturnComparison", () => {
 
       await user.click(screen.getByRole("button", { name: "1개월" }));
 
-      expect(getSummary()).toMatch(/^1개월간 \(2026-06-26 ~ 2026-07-28\)/);
+      expect(screen.getByText("1개월 (2026-06-26 ~ 2026-07-28)")).toBeInTheDocument();
     });
 
-    it("카드를 고르면 첫 문장·해석이 그 종목으로 바뀌고 카드 숫자·머리줄은 그대로다 (C4)", async () => {
+    it("종목을 고르면 분해 카드와 해석이 그 종목으로 바뀐다 (C4)", async () => {
       const user = userEvent.setup();
       await renderComparison(Promise.resolve(SUCCESS));
 
@@ -105,19 +113,18 @@ describe("ReturnComparison", () => {
         screen.getByRole("radio", { name: "Halvorsen Robotics HLVR +28.52%" }),
       ).not.toBeChecked();
       expect(getSummary()).toMatch(
-        /달러 주가는 −12\.00%, 환율은 \+5\.34%, 원화 환산 주가는 −7\.30%/,
+        /Brightmoor Foods\(BRMF\)는 1년 동안 원화로 −7\.30% 내렸습니다\. 환율은 \+4\.70%p로 하락 폭을 줄였습니다\./,
       );
       expect(getInsight()).toMatch(/^그래프 해석: 환율이 손실을 줄임\./);
     });
 
-    it("판 안에 값 줄과 차트를 그리고, 차트 설명으로 첫 문장과 그래프 해석을 읽는다 (C1, design 8장)", async () => {
+    it("판 안에 차트가 있으면 카드 요약과 그래프 해석을 차트 설명으로 읽는다 (P6-3)", async () => {
       await renderComparison(Promise.resolve(SUCCESS));
 
       const chart = screen.getByRole("group", { name: "비교 차트, 좌우 화살표로 날짜 이동" });
       expect(screen.getByText("2026-07-28 (화)")).toBeInTheDocument();
-      // 설명 계산은 인라인 요소 사이에 공백을 넣어 글자 단위 비교 대신 두 문단의 순서를 본다
       expect(chart).toHaveAccessibleDescription(
-        /^1년간 \(2025-07-28 ~ 2026-07-28\) .* 움직였습니다\. 그래프 해석 ?: 환율이 수익을 키움/,
+        /^Halvorsen Robotics\(HLVR\)\s*는 1년 동안 원화로 \+28\.52% 올랐고, 그중 환율이 \+6\.52%p\s*를 더했습니다\. 그래프 해석 ?: 환율이 수익을 키움/,
       );
     });
 
@@ -146,9 +153,11 @@ describe("ReturnComparison", () => {
     it("값 자리마다 '불러오는 중'이고 판 안은 로딩 상태이며 표는 없다 (C7)", async () => {
       await renderComparison(PENDING());
 
-      expect(getSummary()).toContain("원화 환산 주가는 불러오는 중");
-      expect(screen.getByRole("status")).toHaveAttribute("aria-busy", "true");
-      expect(screen.getByRole("status")).toHaveTextContent("환율을 불러오는 중…");
+      const card = screen.getByRole("region", { name: "원화 수익률 분해" });
+      expect(within(card).getByRole("status")).toHaveTextContent("환율을 불러오는 중…");
+      expect(
+        screen.getByText("환율을 불러오는 중…", { selector: "div" }).closest('[role="status"]'),
+      ).toHaveAttribute("aria-busy", "true");
       expect(
         screen.getByRole("radio", { name: "Halvorsen Robotics HLVR 불러오는 중" }),
       ).toBeChecked();
@@ -183,7 +192,7 @@ describe("ReturnComparison", () => {
         screen.getByRole("radio", { name: "Halvorsen Robotics HLVR +28.52%" }),
       ).not.toBeChecked();
       expect(getSummary()).toBe(
-        "1년간 (2025-07-28 ~ 2026-07-28) 달러 주가는 +0.80%, 환율은 +5.34%, 원화 환산 주가는 +6.18% 움직였습니다.",
+        "Corvane Logistics(CRVN)는 1년 동안 원화로 +6.18% 올랐고, 그중 환율이 +5.38%p를 더했습니다.",
       );
       expect(getInsight()).toMatch(/^그래프 해석: 원화 수익 대부분이 환율에서\./);
     });
@@ -199,7 +208,7 @@ describe("ReturnComparison", () => {
     it("판 안에 실패 알림과 '다시 시도'가 있고 값 자리는 '값 없음'이며 표는 없다 (C7, M6)", async () => {
       await renderComparison(Promise.resolve(ERROR));
 
-      expect(getSummary()).toContain("달러 주가는 값 없음");
+      expect(getSummary()).toBe(MISSING_SUMMARY);
       expect(screen.getByRole("alert")).toHaveTextContent("환율을 불러오지 못했습니다");
       expect(screen.getByRole("button", { name: "다시 시도" })).toBeInTheDocument();
       expect(screen.getByRole("radio", { name: "Halvorsen Robotics HLVR 값 없음" })).toBeChecked();
@@ -220,7 +229,7 @@ describe("ReturnComparison", () => {
 
       expect(screen.getByRole("status")).toHaveTextContent("표시할 환율 데이터가 없습니다");
       expect(screen.queryByRole("button", { name: "다시 시도" })).not.toBeInTheDocument();
-      expect(getSummary()).toContain("원화 환산 주가는 값 없음");
+      expect(getSummary()).toBe(MISSING_SUMMARY);
       expect(screen.queryByText(/날짜별 값 표 보기/)).not.toBeInTheDocument();
       expect(getInsight()).toBe("그래프 해석: 값 없음");
     });
@@ -234,7 +243,7 @@ describe("ReturnComparison", () => {
       await renderComparison(Promise.resolve(lateOnly));
 
       expect(screen.getByRole("status")).toHaveTextContent("표시할 환율 데이터가 없습니다");
-      expect(getSummary()).toContain("원화 환산 주가는 값 없음");
+      expect(getSummary()).toBe(MISSING_SUMMARY);
     });
 
     it("접근성 위반이 없다", async () => {
@@ -255,10 +264,13 @@ describe("ReturnComparison", () => {
       await act(async () => user.click(screen.getByRole("button", { name: "다시 시도" })));
 
       expect(fetchMock).toHaveBeenCalledWith(DATA_RANGE);
-      expect(screen.getByRole("status")).toHaveAttribute("aria-busy", "true");
+      const boardStatus = screen
+        .getByText("환율을 불러오는 중…", { selector: "div" })
+        .closest<HTMLElement>('[role="status"]');
+      expect(boardStatus).toHaveAttribute("aria-busy", "true");
       // 포커스는 로딩 상태를 감싼 판 안에 있다. body는 무엇이든 감싸므로 따로 막는다.
       expect(document.activeElement).not.toBe(document.body);
-      expect(document.activeElement).toContainElement(screen.getByRole("status"));
+      expect(document.activeElement).toContainElement(boardStatus);
 
       await act(async () => resolveRetry(SUCCESS));
 

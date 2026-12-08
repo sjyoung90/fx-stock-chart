@@ -26,7 +26,7 @@ export function SourceNotes() {
           <strong className="text-foreground font-semibold tabular-nums">{DATA_RANGE.end}</strong>
         </span>
       </Note>
-      <Note term="계산">지수·변동률·그래프 해석은 이 서비스가 계산함</Note>
+      <Note term="계산">지수·변동률·분해·그래프 해석은 이 서비스가 계산함</Note>
       <Note term="시각 차이">
         환율은 유럽 시간 오후 4시 무렵 고시값, 주가는 미국 동부 시간 오후 4시 종가라 같은 날짜라도
         약 6시간 차이가 있습니다. 주가 날짜마다 그날이나 그 이전의 가장 최근 환율을 씁니다.

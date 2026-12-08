@@ -68,6 +68,15 @@ export function toChangeDisplay(ratio: number | null): ChangeDisplay {
   return { ...formatPercentWithDirection(ratio), isMissing: false };
 }
 
+export function toPointChangeDisplay(ratio: number | null): ChangeDisplay {
+  const change = toChangeDisplay(ratio);
+  return change.isMissing ? change : { ...change, text: `${change.text}p` };
+}
+
+export function formatPointTick(value: number): string {
+  return formatAxisTick(value).replace("-", MINUS_SIGN);
+}
+
 /** $183.00 */
 export function formatUsd(value: number): string {
   return usdFormatter.format(value);

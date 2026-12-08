@@ -53,5 +53,46 @@ export type ComparisonState =
 export type Direction = "up" | "down" | "flat";
 export type ChangeDisplay = { text: string; direction: Direction; isMissing: boolean }; // RC-8
 
+export type ReturnBreakdown = {
+  priceReturn: number;
+  fxReturn: number;
+  crossTerm: number;
+  krwReturn: number;
+  fxImpact: number;
+};
+
+export type BreakdownRowKey = "price" | "rate" | "cross" | "total";
+export type BreakdownRow = {
+  key: BreakdownRowKey;
+  name: string;
+  detailLabel: string;
+  detailValue: ChangeDisplay | null;
+  value: ChangeDisplay;
+};
+
+export type KrwClause = "up" | "down" | "flat";
+export type FxClause = "added" | "deducted" | "reducedGain" | "reducedLoss" | "neutral";
+export type BreakdownSummary =
+  | {
+      status: "ready";
+      krw: ChangeDisplay;
+      krwClause: KrwClause;
+      fxImpact: ChangeDisplay;
+      fxClause: FxClause;
+      text: string;
+    }
+  | { status: "missing"; text: string };
+
+export type AxisTick = { value: number; label: string; positionPct: number };
+export type BreakdownBar = { key: BreakdownRowKey; startPct: number; widthPct: number };
+export type BreakdownChart = { ticks: AxisTick[]; zeroPct: number; bars: BreakdownBar[] };
+export type BreakdownDisplay = {
+  symbol: StockSymbol;
+  periodLabel: string;
+  summary: BreakdownSummary;
+  rows: BreakdownRow[];
+  chart: BreakdownChart | null;
+};
+
 export type InsightRule = "1" | "2a" | "2b" | "3a" | "3b" | "4a" | "4b" | "5a" | "5b" | "6";
 export type Insight = { rule: InsightRule; label: string; reason: string };
