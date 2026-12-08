@@ -117,6 +117,8 @@
 
 서버 전용 경계 (A5): `RC/api/explanation/**`와 `RC/api/get-rate-history.ts`는 서버에서만 import한다. ESLint 블록을 하나 더한다: `files: ["src/features/**/components/**/*.tsx", "src/features/**/hooks/**/*.ts"]`, `ignores: ["**/__tests__/**"]`(테스트 블록의 `no-restricted-imports`를 덮지 않게), `no-restricted-imports.patterns`에 `@/features/*/api/explanation/*`, `@/features/*/api/get-rate-history`. 메시지에 "A5: 서버 전용 모듈". `process.env.OPENAI_*`·`LLM_MODE`·`ALLOW_REAL_LLM`·`MOCK_SCENARIO`는 `llm-config.ts`의 호출자(`handle-explanation-post.ts`) 한 곳에서만 읽는다.
 
+F1의 서버 컴포넌트 `ReturnChartSection`은 기존 `getRateHistory` import를 유지한다. 이 파일만 환율 조회 제한에서 제외하고 ESLint로 `"use client"`를 금지한다. 해설 서버 모듈에 대한 제한은 이 파일에도 적용한다.
+
 ## 3. 컴포넌트 구조
 
 ```
@@ -192,7 +194,7 @@ request ─ 본문 길이·JSON·허용 목록 검증 (parseExplanationRequest) 
 - 브라우저가 보낸 숫자는 받을 자리가 없다. 본문에 `symbol`, `period` 외 키가 있으면 400 (PRD 6장).
 - `getRateHistory()`는 `'use cache'` 도우미라 Route Handler에서 그대로 부를 수 있다(`15-route-handlers.md` "use cache cannot be used directly inside a Route Handler body; extract it to a helper function"). 서버리스에서는 요청마다 Frankfurter 왕복이 생길 수 있다(수용, 0장).
 - 비 GET Route Handler는 캐시되지 않는다(`15-route-handlers.md` "Caching"). route config(`runtime`, `dynamic`) export를 두지 않는다(Cache Components, analysis 3장).
-- POST 외 메서드는 Next가 405로 답한다(`15-route-handlers.md` "Supported HTTP Methods"). 코드 없음.
+- `POST`만 내보낸다. Next가 `OPTIONS`에 `204`와 `Allow: OPTIONS, POST`를 자동으로 반환하고, 나머지 미지원 메서드에는 `405`로 답한다(`route.md`의 `OPTIONS` 설명). 별도 메서드 처리 코드는 없다.
 
 ### 4-3. F2-b 클라이언트
 
@@ -716,7 +718,7 @@ export function buildExplanationPrompt(input: ExplanationInput): ExplanationProm
 `buildMockExplanation(input)`: 문단 3개를 `\n\n`으로 잇는다. `{}`는 `ExplanationInput` 필드 문자열. PRD 금지 항목(예측·추천·외부 원인)이 없다.
 
 1. `원화 수익률은 주가 수익률과 환율 변동률을 더한 값이 아니라 곱해서 나온 값입니다. 이 기간 주가 수익률은 {priceReturn}, 환율 변동률은 {fxReturn}이고, 두 변동이 곱해지며 생긴 교차항이 {crossTerm}입니다. 그래서 원화 수익률은 {krwReturn}입니다.`
-2. `환율 영향 {fxImpact}는 환율 몫 {fxPart}와 교차항 {crossTerm}을 합친 값이고, 원화 수익률 {krwReturn}에서 주가 수익률 {priceReturn}를 뺀 값과도 같습니다. 환율 몫은 환율만으로 생긴 변화이고, 교차항은 주가 변동에 환율 변동이 다시 적용되어 생긴 몫입니다.`
+2. `환율 영향({fxImpact})은 환율 몫({fxPart})과 교차항({crossTerm})의 합입니다. 원화 수익률({krwReturn})에서 주가 수익률({priceReturn})을 뺀 값과도 같습니다. 환율 몫은 환율만으로 생긴 변화이고, 교차항은 주가 변동에 환율 변동이 다시 적용되어 생긴 몫입니다.`
 3. `읽을 때 유의할 점이 있습니다. 이 수치는 기간의 시작일과 종료일 값만 비교한 것이라 그 사이의 움직임은 담지 않습니다. 환율은 ECB 기준환율로 영업일 하루에 한 번 정해지므로, 주가 거래일에 환율 값이 없으면 직전 영업일 값을 씁니다. 주가는 샘플 데이터입니다.`
 
 시나리오 (기본 `MOCK_TIMING`, N = 본문 조각 수, M = ⌈N × 0.4⌉):
@@ -1021,6 +1023,8 @@ MOCK_SCENARIO=normal
 
 ### 구현 중 변경
 
-| 날짜       | 절  | 변경                                          | 이유                                                      | 승인        |
-| ---------- | --- | --------------------------------------------- | --------------------------------------------------------- | ----------- |
-| 2026-12-08 | 5-1 | `FxClause`에 `reducedGain`·`reducedLoss` 추가 | 5-2절과 화면 결정 3장의 반대 방향 두 경우를 타입으로 표현 | 개발자 승인 |
+| 날짜       | 절  | 변경                                                 | 이유                                                      | 승인             |
+| ---------- | --- | ---------------------------------------------------- | --------------------------------------------------------- | ---------------- |
+| 2026-12-08 | 5-1 | `FxClause`에 `reducedGain`·`reducedLoss` 추가        | 5-2절과 화면 결정 3장의 반대 방향 두 경우를 타입으로 표현 | 개발자 승인      |
+| 2026-12-08 | 4-2 | `OPTIONS`는 Next 기본 `204`로 응답 (ADR-0006도 수정) | `POST`만 내보낼 때 Next가 제공하는 자동 응답을 허용       | 개발자 승인      |
+| 2026-12-08 | 5-8 | Mock 둘째 문단의 표시값을 괄호 안에 둔다             | 조사를 표시값의 발음과 무관하게 용어에 맞춘다             | PR #17 리뷰 반영 |
