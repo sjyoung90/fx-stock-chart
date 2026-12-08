@@ -87,6 +87,35 @@ describe("useExplanation", () => {
     expect(result.current.state).toBe(completed);
   });
 
+  it.each([
+    { outcome: "완료", event: DONE, phase: "completed" },
+    { outcome: "오류", event: toErrorEvent("upstream_error"), phase: "error" },
+  ])(
+    "$outcome 후 다시 시작하면 새 요청을 보내고 이전 응답을 초기화한다",
+    async ({ event, phase }) => {
+      const first = mockChannel();
+      const second = mockChannel();
+      const { result } = renderExplanation();
+      await act(async () => result.current.start());
+      await act(async () => first.push(DELTA));
+      await act(async () => first.push(event));
+      expect(result.current.state).toMatchObject({ phase, text: DELTA.text });
+
+      await act(async () => result.current.start());
+
+      expect(requestMock).toHaveBeenCalledTimes(2);
+      expect(second.lastSignal()).not.toBe(first.lastSignal());
+      expect(second.lastSignal()?.aborted).toBe(false);
+      expect(result.current.state).toMatchObject({
+        phase: "loading",
+        text: "",
+        errorCode: null,
+        isTruncated: false,
+      });
+      await act(async () => second.push(DONE));
+    },
+  );
+
   it("중단 후 재생성하면 받은 부분을 즉시 지우고 새 요청을 시작한다", async () => {
     const first = mockChannel();
     const second = mockChannel();
