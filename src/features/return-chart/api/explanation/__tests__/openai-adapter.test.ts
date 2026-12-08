@@ -179,6 +179,61 @@ describe("streamOpenAiExplanation", () => {
     await expect(collect(fetchImpl, abort.signal)).resolves.toEqual([]);
   });
 
+  it.each([200, 429])(
+    "HTTP %i 응답을 받는 순간 중단하면 본문을 읽지 않고 취소한다",
+    async (status) => {
+      const abort = new AbortController();
+      const cancel = jest.fn();
+      const body = new ReadableStream({
+        start(controller) {
+          controller.enqueue(encoder.encode(data(DELTA)));
+        },
+        cancel,
+      });
+      const getReader = jest.spyOn(body, "getReader");
+      const log = jest.spyOn(console, "error").mockImplementation(() => {});
+      const response = new Response(body, { status });
+      const fetchImpl = jest.fn().mockImplementation(async () => {
+        abort.abort();
+        return response;
+      });
+
+      const events = await collect(fetchImpl, abort.signal);
+
+      expect(events).toEqual([]);
+      expect(getReader).not.toHaveBeenCalled();
+      expect(cancel).toHaveBeenCalledTimes(1);
+      expect(log).not.toHaveBeenCalled();
+    },
+  );
+
+  it("첫 delta를 받은 뒤 중단하면 같은 조각에 있던 다음 delta를 버린다", async () => {
+    const abort = new AbortController();
+    const cancel = jest.fn();
+    const body = new ReadableStream({
+      start(controller) {
+        const wire = data(DELTA) + data({ ...DELTA, delta: "중단 후 전달되면 안 되는 문장" });
+        controller.enqueue(encoder.encode(wire));
+      },
+      cancel,
+    });
+    const stream = streamOpenAiExplanation(
+      PROMPT,
+      CONFIG,
+      abort.signal,
+      jest.fn().mockResolvedValue(new Response(body)),
+    );
+
+    const first = await stream.next();
+    abort.abort();
+    const next = await stream.next();
+
+    expect(first).toEqual({ done: false, value: { type: "delta", text: DELTA.delta } });
+    expect(next).toEqual({ done: true, value: undefined });
+    expect(cancel).toHaveBeenCalledTimes(1);
+    expect(body.locked).toBe(false);
+  });
+
   it("스트림을 읽다가 중단하면 추가 이벤트 없이 리더를 정리한다", async () => {
     const abort = new AbortController();
     const body = new ReadableStream({
