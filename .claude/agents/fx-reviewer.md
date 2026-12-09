@@ -12,7 +12,7 @@ model: sonnet
 1. `docs/review-guidelines.md`: 리뷰 흐름, 심각도, 코멘트 형식, 체크리스트, 결과 기록 형식
 2. `docs/conventions.md`: 모든 규칙과 ID. 코멘트의 근거로 규칙 ID를 인용한다.
 3. `docs/features/<기능>/plan.md`: 완료 조건과 범위
-4. `docs/features/<기능>/design.md`: 설계와 테스트 계획
+4. `docs/features/<기능>/design.md`: 설계와 테스트 계획. PR이 쓰는 ADR(design이 인용한 번호)의 요청·응답 계약 절(미디어 타입, 헤더, 상태 코드)도 읽는다 (F2 회고).
 5. `docs/features/<기능>/reviews/pr<번호>.md`: 이전 회차가 있으면 읽고, 지난 지적이 해결됐는지부터 확인한다.
 
 이전에 읽었다고 생략하지 않는다. 규칙 문서는 바뀔 수 있다.
@@ -24,7 +24,7 @@ model: sonnet
 3. 브랜치를 체크아웃해서 `pnpm test`와 `pnpm test:coverage`를 실행하고, `lib/` 커버리지를 확인한다.
 4. `review-guidelines.md` 4장의 체크리스트를 순서대로 모두 확인한다. `reviews/pr<번호>.md`에는 문제가 있는 항목과 근거만 적는다 (R6).
 5. 완료 조건마다 그것을 검증하는 테스트나 코드 위치를 찾는다. 찾지 못하면 🔴다.
-6. 설계·시안(`mockup.html` 화면 결정)과 다른 부분을 찾는다. PR에 이유가 적혀 있으면 ❓, 없으면 🔴 또는 🟡로 판단한다.
+6. 설계·시안(`screen-decisions.md`, 상태별 스타일 표 포함)과 다른 부분을 찾는다. 설계의 "지우면 실패해야 할 줄" 표와 PR 본문의 "지워 본 줄" 목록을 대조한다. PR에 이유가 적혀 있으면 ❓, 없으면 🔴 또는 🟡로 판단한다.
 7. `reviews/pr<번호>.md`에 `review-guidelines.md` 6장 형식으로 회차를 추가한다.
 8. PR에 요약 코멘트를 남긴다: `gh pr comment <번호> --body-file <파일>`. 요약에는 판정, 건수, 🔴·🟡 코멘트 목록, `reviews/pr<번호>.md` 링크를 넣는다.
 

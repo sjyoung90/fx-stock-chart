@@ -79,11 +79,11 @@ src/
 F2부터 4단계(실행)와 리뷰 반영은 Codex가 맡는다. 계획·분석·시안·설계·점검·개선은 Claude Code 에이전트가 맡는다 (`docs/agents.md`).
 
 1. **시작 조건**: `docs/features/<기능>/design.md`의 상태가 "승인"이고, 화면이 있는 기능이면 `screen-decisions.md`가 있어야 한다. 아니면 시작하지 않고 보고한다.
-2. **읽을 것**: 이 파일, `docs/conventions.md`, `design.md`에서 요청에 적힌 절(없으면 2·4·5·6·9-2절), `screen-decisions.md`. `mockup.html`은 화면을 눈으로 비교할 때만 연다.
+2. **읽을 것**: 이 파일, `docs/conventions.md`, `design.md`에서 요청에 적힌 절(없으면 2·4·5·6·9-2절), `screen-decisions.md`. `mockup.html`은 화면을 눈으로 비교할 때만 연다. 같은 기능의 앞 PR이 있으면 그 `reviews/pr<번호>.md`에서 🟡 제목만 읽고, 같은 지적이 나오지 않게 시작한다.
 3. **브랜치**: 요청에 적힌 브랜치를 쓴다. 없으면 최신 `dev`에서 `feat/<이슈번호>-<짧은-설명>`을 만든다 (GIT-3). `main`·`dev`에 직접 커밋하지 않는다.
 4. **순서**: 타입 → `lib/` 순수 함수(테스트 먼저) → `api/` → 컴포넌트와 테스트(jest-axe 포함) → 페이지 조합.
 5. **커밋**: Conventional Commits, scope는 기능 ID (`feat(f2): ...`). 한 커밋에 한 가지 일 (GIT-1·2).
 6. **설계와 다를 때**: 멈추고 이유를 보고한다. 개발자가 승인하면 `design.md` 12장 "구현 중 변경"과 해당 본문 절을 같은 커밋에서 고친다 (G7).
-7. **검사**: `pnpm lint && pnpm typecheck && pnpm test && pnpm build` 통과. 브라우저 확인은 PR의 첫 구현 때 한 번만 하고, 리뷰 반영 커밋은 테스트로 확인한다(화면이 바뀐 칸만 다시 본다).
+7. **검사**: design 9절 "지우면 실패해야 할 줄" 표의 줄을 하나씩 지워 테스트가 실패하는지 확인하고, 지워 본 줄을 PR 본문에 적는다 (TEST-10). 화면 PR은 `screen-decisions.md`의 상태별 스타일 표를 코드 클래스와 대조한다. `pnpm lint && pnpm typecheck && pnpm test && pnpm build` 통과. 브라우저 확인은 PR의 첫 구현 때 한 번만 하고, 리뷰 반영 커밋은 테스트로 확인한다(화면이 바뀐 칸만 다시 본다).
 8. **PR**: base `dev`, `.github/pull_request_template.md` 사용. 본문 첫 줄에 "⚠️ 리뷰 완료 전 머지 금지". 기능의 마지막 PR이면 `Closes #이슈`, 아니면 `Refs #이슈`. 변경 줄 수(테스트·기능 문서 제외)가 400줄을 넘으면 이유를 적는다 (GIT-4).
 9. **리뷰 반영**: `docs/features/<기능>/reviews/pr<PR번호>.md`의 최신 회차를 읽고, 코멘트마다 반영·반영 안 함(근거)·이슈 분리 중 하나로 답한다. 회차 아래에 "반영 결과" 표(코멘트 | 처리 | 커밋 또는 이유)를 더하고, PR 본문을 코드와 맞게 고친다.
