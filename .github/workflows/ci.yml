@@ -35,7 +35,7 @@ jobs:
       - name: Typecheck
         run: pnpm typecheck
 
-      # lib/·api/ 커버리지가 90% 미만이면 실패한다 (jest.config.ts coverageThreshold, PRD 8장).
+      # lib/·api/·hooks/ 커버리지 기준(분기 100%, 그 밖 90%)에 못 미치면 실패한다 (jest.config.ts, PRD 8장, #23).
       - name: Test
         run: pnpm test --ci --coverage
 
